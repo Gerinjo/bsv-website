@@ -7,6 +7,7 @@ import Footer from '../components/Footer.astro';
 import HomeSponsorShowcase from '../components/HomeSponsorShowcase.astro';
 import HomeNextMatch from '../components/HomeNextMatch.astro';
 import HomeTournamentCarousel from '../components/HomeTournamentCarousel.astro';
+import HomeNewsletterDialog from '../components/HomeNewsletterDialog.astro';
 import Layout from '../layouts/Layout.astro';
 import { loadClubCalendar } from '../utils/calendar';
 import { withBase } from '../utils/paths';
@@ -205,6 +206,7 @@ const getEventType = (title: string) => {
   </main>
 
   <Footer />
+  <HomeNewsletterDialog />
 </Layout>
 
 <script>

@@ -1,0 +1,157 @@
+---
+import { withBase } from '../utils/paths';
+---
+
+<dialog
+  class="newsletter-launch-dialog"
+  aria-labelledby="newsletter-launch-title"
+  aria-describedby="newsletter-launch-description"
+>
+  <div class="dialog-content">
+    <button class="close-button" type="button" data-newsletter-close aria-label="Newsletter-Hinweis schließen">×</button>
+    <span class="mail-symbol" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="6" width="26" height="20" rx="3" />
+        <path d="m4 8 12 9L28 8M4 24l8-8m16 8-8-8" />
+      </svg>
+    </span>
+    <p class="eyebrow">Bald geht’s los!</p>
+    <h2 id="newsletter-launch-title" tabindex="-1" autofocus>Dein Verein.<br /><em>Bald in deinem Postfach.</em></h2>
+    <div id="newsletter-launch-description">
+      <p>Unser BSV-Newsletter startet bald! Freu dich auf Vereinsgeschichten, Neuigkeiten von unseren Mannschaften und kommende Termine.</p>
+      <p><strong>Melde dich schon jetzt an und sei von Anfang an dabei.</strong></p>
+    </div>
+    <a class="signup-link" href={withBase('/newsletter#newsletter')}>Jetzt zum Newsletter anmelden <span aria-hidden="true">↗</span></a>
+    <p class="newsletter-note">Kostenlos. Jederzeit abbestellbar.</p>
+    <button class="later-button" type="button" data-newsletter-close>Vielleicht später</button>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('.newsletter-launch-dialog');
+  const storageKey = 'bsv-newsletter-launch-seen';
+
+  if (dialog && typeof dialog.showModal === 'function') {
+    let alreadySeen = false;
+    try {
+      alreadySeen = sessionStorage.getItem(storageKey) === 'true';
+    } catch {
+      // The announcement still works when browser storage is unavailable.
+    }
+
+    dialog.querySelectorAll<HTMLButtonElement>('[data-newsletter-close]').forEach((button) => {
+      button.addEventListener('click', () => dialog.close());
+    });
+
+    if (!alreadySeen && !document.querySelector('dialog[open]')) {
+      dialog.showModal();
+      try {
+        sessionStorage.setItem(storageKey, 'true');
+      } catch {
+        // Storage restrictions must not prevent closing or following the link.
+      }
+    }
+  }
+</script>
+
+<style>
+  .newsletter-launch-dialog {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: min(560px, calc(100% - 28px));
+    max-width: none;
+    max-height: calc(100dvh - 28px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-top: 6px solid var(--bsv-yellow, #f4d638);
+    border-radius: 12px;
+    background: var(--bsv-green-dark, #092f20);
+    color: white;
+    font-family: inherit;
+    box-shadow: 0 24px 90px rgb(0 0 0 / 30%);
+  }
+
+  .newsletter-launch-dialog::backdrop {
+    background: rgb(3 25 16 / 72%);
+    backdrop-filter: blur(4px);
+  }
+
+  :global(html:has(.newsletter-launch-dialog[open])) { overflow: hidden; }
+
+  .dialog-content { position: relative; padding: 36px; }
+  .close-button {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 25%);
+    border-radius: 50%;
+    background: transparent;
+    color: white;
+    font: inherit;
+    font-size: 1.75rem;
+    cursor: pointer;
+  }
+  .mail-symbol {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    margin-bottom: 24px;
+    border-radius: 50%;
+    background: var(--bsv-yellow, #f4d638);
+    color: var(--bsv-green-dark, #092f20);
+  }
+  .eyebrow { margin: 0 0 12px; color: var(--bsv-yellow, #f4d638); font-size: .75rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
+  h2 { margin: 0 0 22px; font-size: clamp(1.9rem, 6vw, 2.75rem); line-height: 1.08; letter-spacing: -.035em; }
+  h2 em { color: var(--bsv-yellow, #f4d638); font-family: Georgia, serif; font-weight: 400; }
+  #newsletter-launch-description p { margin: 0 0 16px; color: #e0ebe4; font-size: .95rem; line-height: 1.7; }
+  #newsletter-launch-description strong { color: white; }
+  .signup-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 26px;
+    padding: 16px 20px;
+    background: var(--bsv-yellow, #f4d638);
+    color: var(--bsv-green-dark, #092f20);
+    font-size: .9rem;
+    font-weight: 850;
+    line-height: 1.5;
+    text-decoration: none;
+  }
+  .signup-link span { flex-shrink: 0; }
+  .signup-link:hover { filter: brightness(1.08); }
+  .newsletter-note { margin: 14px 0; color: #c5d9cd; font-size: .78rem; line-height: 1.5; text-align: center; }
+  .later-button {
+    display: block;
+    min-height: 44px;
+    margin: auto;
+    padding: 10px 16px;
+    border: 0;
+    background: transparent;
+    color: #e0ebe4;
+    font: inherit;
+    font-size: .85rem;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  button:hover { background: rgb(255 255 255 / 10%); }
+  button:focus-visible, a:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+  h2:focus { outline: none; }
+  @media (max-width: 500px) {
+    .dialog-content { padding: 28px 22px 20px; }
+    .mail-symbol { width: 48px; height: 48px; margin-bottom: 20px; }
+    .signup-link { padding: 14px 16px; }
+  }
+</style>
