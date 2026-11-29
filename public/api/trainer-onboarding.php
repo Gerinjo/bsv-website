@@ -69,13 +69,55 @@ $data['birthDate'] = $value('birthDate');
 $birth = $validDate($data['birthDate']);
 if (!$birth) $fail('Bitte gib ein gültiges Geburtsdatum an.');
 $data['isMinor'] = $birth->diff($today)->y < 18;
+// Alert only after the access gate, captcha and basic contact validation.
+// This transport is independent of the Supabase mail bridge and its sponsors.
+$data['applicationNumber'] = 'TR-' . $today->format('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+$reference = $data['applicationNumber'];
+$config = array();
+$configurationFailed = false;
+try {
+    if (is_file(__DIR__ . '/membership-config.php')) {
+        if (!defined('BSV_MEMBERSHIP_CONFIG_LOADER')) define('BSV_MEMBERSHIP_CONFIG_LOADER', true);
+        $loadedConfig = require __DIR__ . '/membership-config.php';
+        if (is_array($loadedConfig)) $config = $loadedConfig;
+        unset($loadedConfig);
+    }
+} catch (Throwable $error) { $configurationFailed = true; }
+$alertKey = trim((string)getenv('BSV_MEMBERSHIP_ALERT_RESEND_API_KEY'));
+if ($alertKey !== '') $config['alert_resend_api_key'] = $alertKey;
+unset($alertKey);
+require_once __DIR__ . '/membership-failure-alert.php';
+$mainDelivered = false;
+$processingStage = 'configuration';
+$alert = bsvMembershipFailureAlert(array(
+    'formType'=>'trainer-onboarding', 'reference'=>$reference,
+    'firstName'=>$data['firstName'], 'lastName'=>$data['lastName'],
+    'email'=>$data['email'], 'phone'=>$data['phone'],
+    'contactName'=>trim($data['guardianFirstName'] . ' ' . $data['guardianLastName']),
+    'department'=>'Fußball', 'team'=>$value('team'),
+), $config, function () use (&$mainDelivered) { return $mainDelivered; });
+$technicalFailure = function ($status, $message, $reason) use ($alert, &$processingStage, $respond, $reference) {
+    $alert($processingStage, $reason, $status);
+    $respond($status, array('ok'=>false, 'message'=>$message, 'reference'=>$reference));
+};
+register_shutdown_function(function () use ($alert, &$processingStage, $reference) {
+    $error = error_get_last();
+    if ($error && in_array($error['type'], array(E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR,E_USER_ERROR), true)) {
+        $alert($processingStage, 'processing_failed', 500);
+        if (!headers_sent()) {
+            http_response_code(500);
+            echo json_encode(array('ok'=>false, 'message'=>'Das Onboarding konnte nicht vollständig verarbeitet werden. Bitte kontaktiere die Jugendleitung. Fehlerreferenz: ' . $reference, 'reference'=>$reference));
+        }
+    }
+});
+if ($configurationFailed) $technicalFailure(503, 'Die Versandkonfiguration konnte nicht geladen werden. Bitte kontaktiere die Jugendleitung.', 'configuration_failed');
 try {
     $busPath = __DIR__ . '/trainer-onboarding-bus.json';
     if (!is_readable($busPath)) throw new RuntimeException('Missing bus rules');
     $busRules = json_decode(file_get_contents($busPath), true, 512, JSON_THROW_ON_ERROR);
     if (!is_array($busRules['groups'] ?? null) || !isset($busRules['version'], $busRules['minimumAge'])) throw new RuntimeException('Invalid bus rules');
 } catch (Throwable $error) {
-    $respond(503, array('ok'=>false, 'message'=>'Die Busregeln konnten nicht geladen werden. Bitte kontaktiere die Jugendleitung.'));
+    $technicalFailure(503, 'Die Busregeln konnten nicht geladen werden. Bitte kontaktiere die Jugendleitung.', 'bus_rules_unavailable');
 }
 $data['busUse'] = $value('busUse');
 if (!in_array($data['busUse'], array('yes','no'), true)) $fail('Bitte gib an, ob du den Mannschaftsbus selbst fahren möchtest.');
@@ -101,7 +143,7 @@ try {
     $clothing = json_decode(file_get_contents(__DIR__ . '/trainer-onboarding-clothing.json'), true, 512, JSON_THROW_ON_ERROR);
     if (!is_array($clothing['items'] ?? null) || !$clothing['items'] || !is_string($clothing['notNeededOption']['value'] ?? null) || $clothing['notNeededOption']['value'] === '') throw new RuntimeException('Invalid clothing catalog');
 } catch (Throwable $error) {
-    $respond(503, array('ok'=>false, 'message'=>'Die Trainerkleidung konnte nicht geladen werden. Bitte kontaktiere die Jugendleitung.'));
+    $technicalFailure(503, 'Die Trainerkleidung konnte nicht geladen werden. Bitte kontaktiere die Jugendleitung.', 'clothing_unavailable');
 }
 $data['clothingSet'] = $clothing['articleNumber'];
 $data['clothing'] = array();
@@ -118,7 +160,7 @@ try {
     $data['membershipPayment'] = json_decode(file_get_contents(__DIR__ . '/trainer-onboarding-membership.json'), true, 512, JSON_THROW_ON_ERROR);
     if (!is_array($data['membershipPayment']) || !isset($data['membershipPayment']['creditorId'], $data['membershipPayment']['mandateText'])) throw new RuntimeException('Invalid membership payment policy');
 } catch (Throwable $error) {
-    $respond(503, array('ok'=>false, 'message'=>'Die Angaben zum Beitragseinzug konnten nicht geladen werden. Bitte kontaktiere die Mitgliederverwaltung.'));
+    $technicalFailure(503, 'Die Angaben zum Beitragseinzug konnten nicht geladen werden. Bitte kontaktiere die Mitgliederverwaltung.', 'payment_policy_unavailable');
 }
 $data['iban'] = strtoupper(preg_replace('/\s+/', '', $value('iban')));
 $data['bic'] = strtoupper($data['bic']);
@@ -170,13 +212,10 @@ foreach ($uploadFields as $field=>$document) {
 }
 $endpoint = trim((string)getenv('BSV_MEMBERSHIP_EMAIL_ENDPOINT')) ?: 'https://avbkhyptztqitlgqnajn.supabase.co/functions/v1/membership-email';
 $secret = trim((string)getenv('BSV_MEMBERSHIP_EMAIL_SECRET'));
-if ($secret === '' && is_file(__DIR__ . '/membership-config.php')) {
-    if (!defined('BSV_MEMBERSHIP_CONFIG_LOADER')) define('BSV_MEMBERSHIP_CONFIG_LOADER', true);
-    $config = require __DIR__ . '/membership-config.php';
-    if (is_array($config) && isset($config['email_secret']) && is_string($config['email_secret'])) $secret = trim($config['email_secret']);
-}
-if ($secret === '' || !function_exists('curl_init')) $respond(503,array('ok'=>false,'message'=>'Der Versandservice für die Trainerunterlagen ist noch nicht eingerichtet. Bitte kontaktiere die Jugendleitung.'));
-$data['applicationNumber'] = 'TR-' . $today->format('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+if ($secret === '' && isset($config['email_secret']) && is_string($config['email_secret'])) $secret = trim($config['email_secret']);
+unset($config);
+if ($secret === '' || !function_exists('curl_init')) $technicalFailure(503, 'Der Versandservice für die Trainerunterlagen ist noch nicht eingerichtet. Bitte kontaktiere die Jugendleitung.', $secret === '' ? 'missing_bridge_secret' : 'curl_unavailable');
+$processingStage = 'documents';
 $data['receivedAt'] = (new DateTimeImmutable('now',new DateTimeZone('Europe/Berlin')))->format('d.m.Y H:i:s T');
 try {
     require_once __DIR__ . '/trainer-onboarding-pdf.php';
@@ -187,13 +226,14 @@ try {
     $membership = bsvBuildTrainerPdf($data,true);
 } catch (Throwable $error) {
     error_log('[trainer-onboarding] document_generation_failed');
-    $respond(500,array('ok'=>false,'message'=>'Deine Unterlagen konnten nicht erstellt werden. Bitte kontaktiere die Jugendleitung.'));
+    $technicalFailure(500, 'Deine Unterlagen konnten nicht erstellt werden. Bitte kontaktiere die Jugendleitung.', 'document_generation_failed');
 }
 if ($uploadedBytes + strlen($summary) + strlen($membership ?? '') > 12*1024*1024) $respond(413, array('ok'=>false, 'message'=>'Die erstellten Unterlagen und Kopien sind zusammen zu groß für den Versand. Bitte verkleinere deine Uploads.'));
 $attachment = function ($name,$pdf) { return array('filename'=>$name,'contentType'=>'application/pdf','content'=>base64_encode($pdf)); };
 $summaryAttachment = $attachment('Trainerunterlagen-' . $data['applicationNumber'] . '.pdf',$summary);
 $membershipAttachment = $attachment(($data['membership'] === 'no' ? 'Mitgliedsantrag-' : 'Mitgliedsdaten-') . $data['applicationNumber'] . '.pdf',$membership);
-$send = function ($type,$attachments,$text,$to='', $html=null, $subject=null) use ($data,$endpoint,$secret) {
+$send = function ($type,$attachments,$text,$to='', $html=null, $subject=null) use ($data,$endpoint,$secret,$alert,&$processingStage) {
+    $processingStage = $type;
     // Delivery mode is a server setting, never copied from browser input.
     // The authenticated mail bridge also requires confirmed central live mode.
     $payload = array('messageType'=>$type,'trainerMailMode'=>'live','to'=>$to,'replyTo'=>$data['email'],'subject'=>$subject ?? 'BSV Trainerunterlagen ' . $data['applicationNumber'] . ': ' . $data['firstName'] . ' ' . $data['lastName'],'text'=>$text,'html'=>$html ?? bsvTrainerNotificationEmail($text),'applicationNumber'=>$data['applicationNumber'],'attachments'=>$attachments);
@@ -203,15 +243,20 @@ $send = function ($type,$attachments,$text,$to='', $html=null, $subject=null) us
     }
     $request = curl_init($endpoint);
     curl_setopt_array($request,array(CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>30,CURLOPT_HTTPHEADER=>array('Content-Type: application/json','X-BSV-Membership-Secret: ' . $secret),CURLOPT_POSTFIELDS=>json_encode($payload,JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-    $body = curl_exec($request); $code=(int)curl_getinfo($request,CURLINFO_HTTP_CODE); curl_close($request);
+    $body = curl_exec($request); $code=(int)curl_getinfo($request,CURLINFO_HTTP_CODE); $curlCode=curl_errno($request); curl_close($request);
     $result = $body === false ? null : json_decode($body,true);
-    return $code >= 200 && $code < 300 && is_array($result) && ($result['ok'] ?? false) === true ? $result : false;
+    if ($code >= 200 && $code < 300 && is_array($result) && ($result['ok'] ?? false) === true) return $result;
+    $reason = $body === false ? 'bridge_connection_failed' : 'bridge_invalid_response';
+    if (is_array($result) && is_string($result['error'] ?? null) && preg_match('/^[a-z][a-z0-9_]{0,79}$/', $result['error'])) $reason = $result['error'];
+    $alert($type, $reason, $code, $curlCode);
+    return false;
 };
 $reference = $data['applicationNumber'];
 $copyAttachments = array($summaryAttachment);
 if ($membershipAttachment) $copyAttachments[] = $membershipAttachment;
 $result = $send('trainer-onboarding',array_merge($copyAttachments,$uploads),'Neue unterschriebene Trainerunterlagen ' . $reference . '. Persönliche Daten, Aufgabe, Vertragsdaten, Kleidungsgrößen, Angaben zur Busnutzung, Erklärungen sowie Ort, Datum und Unterschrift stehen im PDF. Ausweiskopien und gegebenenfalls Führerscheinkopien sind beigefügt.');
-if (!$result) $respond(502,array('ok'=>false,'message'=>'Die Übermittlung konnte nicht bestätigt werden. Bitte frage bei der Jugendleitung nach, bevor du erneut sendest.'));
+if (!$result) $respond(502,array('ok'=>false,'reference'=>$reference,'message'=>'Die Übermittlung konnte nicht bestätigt werden. Bitte frage bei der Jugendleitung nach, bevor du erneut sendest.'));
+$mainDelivered = true;
 $_SESSION['lastSubmit'] = time();
 $contact = "Name: " . $data['firstName'] . ' ' . $data['lastName'] . "\nE-Mail: " . $data['email'] . "\nMobilnummer: " . $data['phone'];
 $assignment = "\nMannschaft: " . $data['teamLabel'] . "\nRolle: " . $data['role'] . "\nAnmeldenummer: " . $reference;
@@ -223,6 +268,7 @@ $membershipText = $data['membership'] === 'no' ? 'Neuer unterschriebener Mitglie
 $membershipText .= "\nBei Ende der Trainertätigkeit und fortbestehender Mitgliedschaft fällige Beiträge gemäß Beitragsordnung einziehen; andere Beitragsbefreiungen berücksichtigen und den ersten Beitragseinzug vorab ankündigen.";
 if ($data['membershipPayment']['creditorId'] === '') $membershipText .= "\nWichtig: Die Gläubiger-Identifikationsnummer fehlt noch. Das beigefügte Dokument ist bis zur Vervollständigung kein vollständiges SEPA-Mandat.";
 if (!$send('trainer-membership',$membershipAttachment ? array($membershipAttachment) : array(),$membershipText . "\n\n" . $contact . $assignment)) $pending[] = 'trainer-membership';
+$processingStage = 'trainer-welcome';
 $welcome = bsvTrainerWelcomeEmail($data,$pending);
 $copyResult = $send('trainer-welcome',$copyAttachments,$welcome['text'],$data['email'],$welcome['html'],$welcome['subject']);
 $respond(201,array('ok'=>true,'accepted'=>true,'delivered'=>true,'applicationNumber'=>$reference,'mailMode'=>$result['mailMode'] ?? 'test','applicantCopySent'=>$copyResult !== false,'pendingNotifications'=>$pending,'welcome'=>$welcomeProfile));

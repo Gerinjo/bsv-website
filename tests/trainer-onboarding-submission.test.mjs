@@ -26,20 +26,22 @@ test('trainer documents route only to the relevant protected administrative dest
 
 test('PHP onboarding requires all trainers to sign and sends complete signed documents with isolated membership copies',async t=>{
   const directory=mkdtempSync(join(tmpdir(),'bsv-trainer-')); mkdirSync(join(directory,'api'));
-  for(const name of ['trainer-onboarding.php','trainer-onboarding-access.php','trainer-onboarding-teams.php','trainer-onboarding-clothing.json','trainer-onboarding-membership.json','trainer-onboarding-bus.json','trainer-onboarding-pdf.php','trainer-onboarding-welcome.json','trainer-onboarding-welcome.php','membership-pdf.php','vendor','assets']) cpSync(join(root,'public/api',name),join(directory,'api',name),{recursive:true,filter:p=>!/\.(?:mtx\.php|cw\.dat|cw127\.php)$/.test(p)});
+  for(const name of ['membership-failure-alert.php','club-email.php','club-email-template.html','trainer-onboarding.php','trainer-onboarding-access.php','trainer-onboarding-teams.php','trainer-onboarding-clothing.json','trainer-onboarding-membership.json','trainer-onboarding-bus.json','trainer-onboarding-pdf.php','trainer-onboarding-welcome.json','trainer-onboarding-welcome.php','membership-pdf.php','vendor','assets']) cpSync(join(root,'public/api',name),join(directory,'api',name),{recursive:true,filter:p=>!/\.(?:mtx\.php|cw\.dat|cw127\.php)$/.test(p)});
   const paymentPolicy=JSON.parse(readFileSync(join(directory,'api/trainer-onboarding-membership.json'),'utf8'));
   paymentPolicy.creditorId='';writeFileSync(join(directory,'api/trainer-onboarding-membership.json'),JSON.stringify(paymentPolicy));
-  const messages=[]; let failType='';
+  const messages=[],alerts=[]; let failType='';
   const message=type=>messages.find(message=>message.messageType===type);
   const assertProfile=()=>{const m=message('trainer-onboarding');assert.deepEqual(m.trainerProfile,{firstName:'Mara',lastName:'Muster',birthDate:'1985-03-18',email:'trainer@example.org',mobile:'+49 170 1234567',street:'Teststraße 1',postcode:'78315',city:'Radolfzell',teamKey:'jugend--u11-e1',role:'Trainer'});assert.ok(messages.filter(m=>m.messageType!=='trainer-onboarding').every(m=>m.trainerProfile===undefined));assert.ok(!JSON.stringify(m.trainerProfile).includes('DE893704')&&!Object.hasOwn(m.trainerProfile,'signatureData'));};
   const bridge=createServer(async(req,res)=>{
     const chunks=[];for await(const chunk of req) chunks.push(chunk);
-    const message=JSON.parse(Buffer.concat(chunks).toString()); messages.push(message);
+    const message=JSON.parse(Buffer.concat(chunks).toString());
+    if(req.url==='/alerts'){alerts.push(message);res.writeHead(201,{'Content-Type':'application/json'});res.end(JSON.stringify({id:'test-alert'}));return;}
+    messages.push(message);
     const failed=message.messageType===failType;
     res.writeHead(failed?502:201,{'Content-Type':'application/json'});res.end(JSON.stringify(failed?{error:'email_failed'}:{ok:true,mailMode:'test'}));
   });bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
   const reserve=createServer();reserve.listen(0,'127.0.0.1');await once(reserve,'listening');const port=reserve.address().port;await new Promise(resolve=>reserve.close(resolve));
-  const php=spawn('php',['-d','upload_max_filesize=4M','-d','post_max_size=15M','-S',`127.0.0.1:${port}`,'-t',directory],{env:{...process.env,BSV_TRAINER_LOCAL_DEV:'1',BSV_MEMBERSHIP_EMAIL_ENDPOINT:`http://127.0.0.1:${bridge.address().port}`,BSV_MEMBERSHIP_EMAIL_SECRET:'test-only'},stdio:['ignore','ignore','pipe']});
+  const php=spawn('php',['-d','opcache.enable=0','-d','upload_max_filesize=4M','-d','post_max_size=15M','-S',`127.0.0.1:${port}`,'-t',directory],{env:{...process.env,BSV_TRAINER_LOCAL_DEV:'1',BSV_MEMBERSHIP_EMAIL_ENDPOINT:`http://127.0.0.1:${bridge.address().port}`,BSV_MEMBERSHIP_EMAIL_SECRET:'test-only',BSV_MEMBERSHIP_ALERT_RESEND_API_KEY:'test-only',BSV_MEMBERSHIP_ALERT_EMAIL_ENDPOINT:`http://127.0.0.1:${bridge.address().port}/alerts`},stdio:['ignore','ignore','pipe']});
   let logs='';php.stderr.on('data',s=>{logs+=s;});
   t.after(async()=>{php.kill();if(php.exitCode===null)await once(php,'exit');await new Promise(resolve=>bridge.close(resolve));rmSync(directory,{recursive:true,force:true});});
   const endpoint=`http://127.0.0.1:${port}/api/trainer-onboarding.php`;
@@ -200,13 +202,26 @@ test('PHP onboarding requires all trainers to sign and sends complete signed doc
   for(const team of ['jugend--u7-g','jugend--u9-f']){
     messages.length=0;response=await submit({team});result=await response.json();assert.equal(response.status,201);assert.equal(result.welcome.dfbnet,false);assert.deepEqual(result.welcome.apps,['spond']);assert.equal(message('trainer-dfbnet'),undefined);assert.match(message('trainer-welcome').html,/Spond schon jetzt installieren/);assert.doesNotMatch(message('trainer-welcome').html,/Teampunkt|Dein DFBnet-Zugang|TimeTree/);
   }
+  assert.equal(alerts.length,0,'validation errors and successful requests never send alerts');
   messages.length=0;failType='trainer-onboarding';response=await submit();assert.equal(response.status,502);assert.equal(messages.length,1,'no welcome or administrative notifications before the main documents are delivered');
+  assert.equal(alerts.length,1);assert.deepEqual(alerts[0].to,['jerome.ernsberger@bsvnordstern.de']);assert.match(alerts[0].subject,/Trainer-Onboarding/);assert.match(alerts[0].text,/Hauptunterlagen.*nicht bestätigt/);assert.match(alerts[0].text,/Fehlercode: email_failed/);assert.doesNotMatch(JSON.stringify(alerts),/DE8937|signatureData|contentType|attachments|Testbank/);
   messages.length=0;failType='trainer-membership';response=await submit({membership:'no'});result=await response.json();assert.equal(response.status,201);assert.equal(result.accepted,true);assert.deepEqual(result.pendingNotifications,['trainer-membership']);assert.equal(messages.length,5);assert.match(message('trainer-welcome').html,/nicht erneut/);
+  assert.equal(alerts.length,2);assert.match(alerts[1].text,/Mitgliedschaftsunterlagen an die Verwaltung/);assert.match(alerts[1].text,/bereits an die Jugendleitung/);assert.match(alerts[1].text,/nicht erneut absenden/);
   messages.length=0;failType='trainer-welcome';response=await submit();result=await response.json();assert.equal(response.status,201);assert.equal(result.applicantCopySent,false);assert.equal(result.delivered,true);
+  assert.equal(alerts.length,3);assert.match(alerts[2].text,/Begrüßung und Unterlagen an die Familie/);assert.match(alerts[2].text,/bereits an die Jugendleitung/);
+  for(const type of ['trainer-keys','trainer-dfbnet']){messages.length=0;failType=type;const r=await submit();const data=await r.json();assert.equal(r.status,201);assert.deepEqual(data.pendingNotifications,[type]);assert.equal(data.applicantCopySent,true);assert.match(alerts.at(-1).text,/bereits an die Jugendleitung/);}
+  assert.equal(alerts.length,5);
   paymentPolicy.creditorId='DE98ZZZ09999999999';writeFileSync(join(directory,'api/trainer-onboarding-membership.json'),JSON.stringify(paymentPolicy));
   messages.length=0;failType='';response=await submit({membership:'no'});assert.equal(response.status,201);
   const completeMandate=signedText(message('trainer-membership').attachments[0],'signed-complete-sepa-test-fixture');
   assert.match(completeMandate,/DE98ZZZ09999999999/);assert.match(completeMandate,/SEPA-Lastschriftmandat für wiederkehrende Mitgliedsbeiträge/);
   assert.doesNotMatch(completeMandate,/kein vollständiges SEPA|Noch zu ergänzen/);assert.doesNotMatch(message('trainer-membership').text,/Gläubiger-Identifikationsnummer fehlt/);
+  const rulesPath=join(directory,'api/trainer-onboarding-bus.json');const rules=readFileSync(rulesPath);writeFileSync(rulesPath,'invalid-json');
+  response=await submit();assert.equal(response.status,503);assert.match(alerts.at(-1).text,/bus_rules_unavailable/);writeFileSync(rulesPath,rules);
+  const pdfPath=join(directory,'api/trainer-onboarding-pdf.php');const pdfSource=readFileSync(pdfPath);writeFileSync(pdfPath,'<?php throw new RuntimeException("synthetic document failure");');
+  response=await submit();assert.equal(response.status,500);assert.match(alerts.at(-1).text,/document_generation_failed/);writeFileSync(pdfPath,pdfSource);
+  assert.equal(alerts.length,7);
+  const teamsPath=join(directory,'api/trainer-onboarding-teams.php');const teamsSource=readFileSync(teamsPath);writeFileSync(teamsPath,'<?php throw new Error("synthetic unhandled failure");');
+  response=await submit();assert.equal(response.status,500);assert.match(alerts.at(-1).text,/processing_failed/);assert.equal(alerts.length,8);writeFileSync(teamsPath,teamsSource);
   assert.ok(!logs.includes('DE8937')&&!logs.includes('Mara Muster')&&!logs.includes('trainer@example.org'));
 });

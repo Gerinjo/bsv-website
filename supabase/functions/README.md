@@ -416,6 +416,15 @@ Nach Abschluss der Fehlersuche kann die Datei auf dem Webspace gelöscht werden.
   `SUPABASE_DB_URL` unter derselben Rolle `service_role`. Das betrifft die
   Empfängerabfrage und die beiden bekannten Mitgliedsantrags-/Onboarding-RPCs.
   Andere JWT-, Netzwerk- und SQL-Fehler lösen keine Wiederholung aus.
+  Auch die gemeinsame Sponsoren-Vorbereitung in `_shared/club-email-delivery.mjs`
+  behandelt genau `401 / PGRST303 / JWT issued at future` über `SUPABASE_DB_URL`.
+  Sie ruft dieselbe `email_sponsor_snapshot`-Funktion mit gebundenen Werten unter
+  `service_role` auf, damit Wiederholungen den gespeicherten Mailinhalt behalten.
+  Scheitert auch dieser Weg, läuft der Versand ohne Sponsorenlogos weiter und
+  protokolliert nur einen technischen Warncode. Sponsorenfehler dürfen weder die
+  Unterlagenzustellung noch unabhängige Fehlerwarnungen verhindern. Nach Änderungen am gemeinsamen
+  Dienst müssen die betroffenen versendenden Edge Functions neu bereitgestellt
+  werden.
 - `email_failed`: Die Logs der Edge Function `membership-email` und den
   Maildienst prüfen.
 - `request_too_large` / `attachments_too_large`: Die Größe der Anlagen prüfen.

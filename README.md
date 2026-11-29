@@ -128,6 +128,18 @@ Fehlgeschlagene Folge-Benachrichtigungen werden als `pendingNotifications`
 ausgewiesen, die Begrüßungs-Mail wird trotzdem versucht und die Dankeseite
 verhindert die Aufforderung zum erneuten Absenden.
 
+Sponsoren sind beim Mailversand optional: Ein Fehler beim Laden des Feeds oder
+Speichern der Sponsoren-Auswahl verhindert keine Onboarding-Mail. Wenn kein
+bestehender Snapshot nutzbar ist, geht die Nachricht ohne Sponsorenlogos weiter;
+Versandinhalt, Anlagen und der Schlüssel gegen Doppelversand bleiben erhalten.
+Technische Abbrüche und fehlgeschlagene Folgemails melden sich unabhängig von
+der Supabase-Mailbrücke an `jerome.ernsberger@bsvnordstern.de`. Die Warnung nennt
+Referenz, Kontaktdaten, betroffenen Schritt und ob die Hauptunterlagen bereits
+angekommen sind. Sie enthält keine Bankdaten, Unterschriften oder Dokumente.
+Die Warnung nutzt direkt Resend und bei Ausfall die Mailfunktion des Hostings;
+ihr Versand hängt nicht vom Sponsorenfeed ab. Eingabefehler lösen keine Warnung
+aus. Fehler nach dem Versand, etwa spätere Bounces, erkennt dieser Weg nicht.
+
 **Eigener Onboarding-Versandmodus:** Der authentifizierte PHP-Antragsserver
 übergibt `trainerMailMode`, in dieser Veröffentlichung fest `live`. Diese
 Einstellung wird niemals aus Formularfeldern oder Frontend-Variablen übernommen.
@@ -155,7 +167,7 @@ verfügbare Bildschirmhöhe, ohne die Illustration abzuschneiden.
 Der private `trainer_suite_outbox` speichert Aufträge vor dem Mailversand und gibt sie erst nach bestätigtem Versand frei. `pg_net` übernimmt die sofortige Zustellung; `pg_cron` bestätigt Antworten und wiederholt offene Aufträge alle fünf Minuten mit zunehmendem Abstand. Eine Signatur der Übernahmedaten mit einem privaten Brückenschlüssel authentifiziert den Import, unabhängig von Browser- und Mailbridge-Zugangsdaten. Testmodus und `dryRun` erzeugen keine Trainerprofile. Deployment: Suite-Importmigration und `trainer-onboarding-import` bereitstellen, Website-Outboxmigration und beide privaten Brückenschlüssel konfigurieren, dann `membership-email` und die aktualisierte PHP-Datei veröffentlichen.
 
 Bereitstellung: zuerst `membership-email` mit den Routen `trainer-onboarding`
-und `trainer-membership` aktualisieren, danach `trainer-onboarding.php`,
+und `trainer-membership` aktualisieren, danach `membership-failure-alert.php`, `trainer-onboarding.php`,
 `trainer-onboarding-access.php`, `trainer-onboarding-pdf.php`, `trainer-onboarding-teams.php`, `trainer-onboarding-welcome.php`,
 `trainer-onboarding-clothing.json`, `trainer-onboarding-membership.json`, `trainer-onboarding-bus.json` und die bestehende
 `trainer-onboarding-welcome.json` sowie die PDF-Bibliothek auf dem PHP-Antragsserver bereitstellen, anschließend die Website
@@ -301,5 +313,7 @@ Die Homepage übernimmt das in der Club Suite gespeicherte Theme. Weihnachten un
 ### Einheitliche Vereins-E-Mails
 
 Der gemeinsame Transport `_shared/email-service.ts` verwendet den Girls-Cup-Header aus `_shared/club-email.mjs` für alle normalen Versandwege. `_shared/club-email-delivery.mjs` ergänzt vier zufällige, unterschiedliche Vereinspartner, soweit die Vorlage keine eigene Sponsorregel enthält. Beide Module entsprechen den Dateien in `bsv-socialmedia/src/` und werden gemeinsam gepflegt. Der Pool aus dem bestehenden öffentlichen Sponsorfeed wird eine Stunde zwischengespeichert; die konkrete Auswahl erfolgt pro Nachricht. Für idempotente Wiederholungen bleibt sie in einer privaten Tabelle mit ausschließlich öffentlichen Sponsorinformationen stabil. Neue Newsletterjobs enthalten das fertig gestaltete HTML, ältere Jobs werden unverändert zugestellt.
+
+Der Newsletter-Datenbankadapter (`supabase/functions/newsletter/database.mjs`) fängt ausschließlich die vor der SQL-Ausführung abgelehnte Anmeldung `PGRST303: JWT issued at future` ab. Mit `SUPABASE_DB_URL` verwendet er für die bekannten Newsletter-Abfragen und RPCs eine direkte Transaktion mit `SET LOCAL ROLE service_role`. Andere Authentifizierungsfehler, Netzwerkfehler, Zeitüberschreitungen und SQL-Fehler werden nicht erneut ausgeführt. Das verhindert doppelte Anmeldungen oder Versandaufträge. Die Integrationstests laufen nur gegen eine lokale Wegwerfdatenbank namens `newsletter_database_test`; ihre Mailzustellung wird simuliert.
 
 Die unabhängige PHP-Fehlerwarnung verwendet `public/api/club-email.php` und `club-email-template.html`. Die HTML-Vorlage wird aus dem gemeinsamen JS-Rahmen erzeugt; Headeränderungen müssen auch hier übernommen werden. Resend und natives PHP-Mail erhalten HTML plus Textalternative. Nur öffentliche Partnerauswahlen werden bis 48 Stunden unter `.club-email-public-cache/` aufbewahrt. Dieses Laufzeitverzeichnis gehört nicht ins Repository. Für den separaten PHP-Server sind gemeinsam `membership-failure-alert.php`, `club-email.php` und `club-email-template.html` bereitzustellen; private Konfigurationen bleiben bestehen. GitHub Pages veröffentlicht keine PHP-Dateien.

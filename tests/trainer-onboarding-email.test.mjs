@@ -18,16 +18,16 @@ const welcome=JSON.parse(read('public/api/trainer-onboarding-welcome.json'));
 const reference='TR-20261008-ABC123';
 const pdf={filename:`Trainerunterlagen-${reference}.pdf`,contentType:'application/pdf',content:Buffer.from('%PDF-test-only').toString('base64')};
 
-function harness(values={},failed=false){
+function harness(values={},failed=false,sponsorFailure=false){
   const env={EMAIL_DELIVERY_MODE:'live',EMAIL_LIVE_CONFIRMATION:LIVE_EMAIL_CONFIRMATION,EMAIL_TEST_RECIPIENT:'unrelated-test@example.org',RESEND_API_KEY:'test-only',MAIL_FROM:'BSV <test@example.org>',MEMBERSHIP_EMAIL_SECRET:'test-secret',SUPABASE_URL:'https://example.org',SUPABASE_SERVICE_ROLE_KEY:'test-only',...values};
   const payloads=[],lookups=[],imports=[];let handler;
   const deno={env:{get:key=>env[key]},serve:callback=>{handler=callback;}};
   const api=runInNewContext(stripped('supabase/functions/_shared/email-service.ts')+'\n({sendEmail,getEmailRuntimeConfig});',{
-    prepareClubEmail:createClubEmailPreparer({loadSponsors:async()=>[],freezeSponsors:async(_k,s)=>s}), Deno:deno,resolveEmailMode,console:{error(){}},fetch:async(url,options)=>{assert.equal(url,'https://api.resend.com/emails');payloads.push({body:JSON.parse(options.body),headers:options.headers});return new Response(JSON.stringify(failed?{error:'test-failure'}:{id:'test-resend'}),{status:failed?502:201});},
+    prepareClubEmail:createClubEmailPreparer({loadSponsors:async()=>[],freezeSponsors:async(_k,s)=>{if(sponsorFailure)throw Error('private sponsor store error');return s;},warn:()=>{}}), Deno:deno,resolveEmailMode,console:{error(){}},fetch:async(url,options)=>{assert.equal(url,'https://api.resend.com/emails');payloads.push({body:JSON.parse(options.body),headers:options.headers});return new Response(JSON.stringify(failed?{error:'test-failure'}:{id:'test-resend'}),{status:failed?502:201});},
   });
   const db={rpc:async(name,args)=>{imports.push(args.payload);return {data:{ok:true}};},from(){const chain={select(){return chain;},in(field,keys){lookups.push(Array.from(keys));return chain;},eq(){return Promise.resolve({data:[{schluessel:'youth-leadership',email:'jugend@bsvnordstern.de',weitere_emails:[]}],error:null});}};return chain;}};
   runInNewContext(stripped('supabase/functions/membership-email/index.ts'),{
-    prepareClubEmail:createClubEmailPreparer({loadSponsors:async()=>[],freezeSponsors:async(_k,s)=>s}), Deno:deno,Response,Request,console:{error(){}},withMembershipDatabase,createClient:()=>db,collectRecipientEmails,getMembershipRoutingKeys,isTrainerEmail,getTrainerEmailRecipient,getTrainerEmailMode,TRAINER_TEST_RECIPIENT,...api,prepareTrainerOnboarding,acceptTrainerOnboarding,queueMembershipNewsletter:async()=> 'not_requested',
+    prepareClubEmail:createClubEmailPreparer({loadSponsors:async()=>[],freezeSponsors:async(_k,s)=>{if(sponsorFailure)throw Error('private sponsor store error');return s;},warn:()=>{}}), Deno:deno,Response,Request,console:{error(){}},withMembershipDatabase,createClient:()=>db,collectRecipientEmails,getMembershipRoutingKeys,isTrainerEmail,getTrainerEmailRecipient,getTrainerEmailMode,TRAINER_TEST_RECIPIENT,...api,prepareTrainerOnboarding,acceptTrainerOnboarding,queueMembershipNewsletter:async()=> 'not_requested',
   });
   return{payloads,lookups,imports,submit:async(type,overrides={},secret='test-secret')=>handler(new Request('https://example.org/mail',{method:'POST',headers:{'Content-Type':'application/json','x-bsv-membership-secret':secret},body:JSON.stringify({messageType:type,to:'coach@example.org',routingKey:'attacker',replyTo:'coach@example.org',subject:'Willkommen',text:'Testunterlagen',html:'<p>Testunterlagen</p>',applicationNumber:reference,attachments:type==='trainer-welcome'?[pdf]:[],...overrides})}))};
 }
@@ -119,4 +119,11 @@ test('mail bridge queues structured onboarding only after live main mail succeed
  const failed=harness({TRAINER_ONBOARDING_MAIL_MODE:'live'},true);response=await failed.submit('trainer-onboarding',{trainerProfile});assert.equal(response.status,502);assert.deepEqual(failed.imports.map(p=>p.action),['prepare']);
  const dry=harness({TRAINER_ONBOARDING_MAIL_MODE:'live'});await dry.submit('trainer-onboarding',{trainerProfile,dryRun:true});assert.equal(dry.imports.length,0);
  const testMode=harness();await testMode.submit('trainer-onboarding',{trainerProfile});assert.equal(testMode.imports.length,0);
+});
+
+
+test('onboarding delivery continues without sponsors when their snapshot store is down',async()=>{
+  const app=harness({},false,true);
+  const response=await app.submit('trainer-welcome');assert.equal(response.status,201);assert.equal((await response.json()).ok,true);
+  const mail=app.payloads[0];assert.equal(mail.headers['Idempotency-Key'],`trainer-welcome/test/${reference}`);assert.equal(mail.body.attachments.length,1);assert.equal(mail.body.attachments[0].content,pdf.content);assert.match(mail.body.html,/Testunterlagen/);assert.doesNotMatch(mail.body.html,/private sponsor store error/);
 });

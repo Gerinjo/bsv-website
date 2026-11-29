@@ -4,8 +4,73 @@ export function eligibleClubEmailSponsors(records){const unique=new Map();for(co
 export function selectClubEmailSponsors(records,random=Math.random){const pool=eligibleClubEmailSponsors(records);for(let i=pool.length-1;i>0;i--){const j=Math.min(i,Math.max(0,Math.floor(random()*(i+1))));[pool[i],pool[j]]=[pool[j],pool[i]];}return pool.slice(0,4);}
 export function createClubEmailSponsorLoader({fetcher=fetch,clock=Date.now,random=Math.random}={}){let pool=null,loadedAt=0;return async()=>{if(pool!==null&&clock()-loadedAt<HOUR)return selectClubEmailSponsors(pool,random);try{const r=await fetcher(CLUB_SITE+'/mitgliedschaft-sponsoren.json',{headers:{Accept:'application/json'},signal:AbortSignal.timeout(4000)});if(!r.ok)throw Error();const data=await r.json();if(data.version!==1||!Array.isArray(data.sponsors))throw Error();pool=eligibleClubEmailSponsors(data.sponsors);loadedAt=clock();return selectClubEmailSponsors(pool,random);}catch{return pool!==null&&clock()-loadedAt<24*HOUR?selectClubEmailSponsors(pool,random):[];}};}
 export const loadClubEmailSponsors=createClubEmailSponsorLoader();
-export async function rememberClubEmailSponsors(key,sponsors,{fetcher=fetch,getEnv=name=>globalThis.Deno?.env.get(name)}={}){const origin=getEnv('SUPABASE_URL'),secret=getEnv('SUPABASE_SERVICE_ROLE_KEY');if(!origin||!secret)throw Error('E-Mail-Vorbereitung ist vorübergehend nicht verfügbar.');const hash=await clubEmailSnapshotKey(key);const r=await fetcher(origin+'/rest/v1/rpc/email_sponsor_snapshot',{method:'POST',headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({snapshot_key:hash,candidates:eligibleClubEmailSponsors(sponsors).slice(0,4)}),signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('E-Mail-Vorbereitung ist vorübergehend nicht verfügbar.');const saved=await r.json();if(!Array.isArray(saved))throw Error('Ungültige E-Mail-Vorbereitung.');return eligibleClubEmailSponsors(saved).slice(0,4);}
-export function createClubEmailPreparer({loadSponsors=loadClubEmailSponsors,freezeSponsors=rememberClubEmailSponsors}={}){const cache=new WeakMap();return async(message,{idempotencyKey}={})=>{const envelope={...message};for(const field of ['to','cc','bcc'])if(Array.isArray(envelope[field]))envelope[field]=[...envelope[field]];const fingerprint=JSON.stringify([envelope.subject,envelope.html,envelope.text,idempotencyKey]);const previous=cache.get(message);if(previous?.fingerprint===fingerprint){const rendered=await previous.work;return {...envelope,html:rendered.html,...(rendered.text!==undefined?{text:rendered.text}:{})};}const work=(async()=>{const mail=standardizeClubEmail(envelope);if(!mail.html.includes(BSV_EMAIL_SPONSOR_SLOT))return mail;if(hasSpecificEmailSponsors(mail.html))return {...mail,html:mail.html.replace(BSV_EMAIL_SPONSOR_SLOT,'')};let sponsors=await loadSponsors();if(idempotencyKey)sponsors=await freezeSponsors(idempotencyKey,sponsors);const footer=buildClubSponsorFooter(sponsors);return {...mail,html:mail.html.replace(BSV_EMAIL_SPONSOR_SLOT,footer.html),text:(mail.text||clubEmailPlainText(envelope.html)||mail.subject||'')+footer.text};})();cache.set(message,{fingerprint,work});try{return await work;}catch(error){cache.delete(message);throw error;}};}
+// Recover only the known gateway clock rejection, before the RPC executes.
+// Persist the same snapshot through Postgres so retries retain identical content.
+let sponsorDatabase;
+async function connectSponsorDatabase(url) {
+  const {default: postgres} = await import('npm:postgres@3.4.7');
+  return sponsorDatabase ??= postgres(url, {prepare:false,max:1,idle_timeout:5,connect_timeout:5});
+}
+export async function rememberClubEmailSponsors(key,sponsors,{fetcher=fetch,getEnv=name=>globalThis.Deno?.env.get(name),connect=connectSponsorDatabase}={}) {
+  const unavailable = () => new Error('E-Mail-Vorbereitung ist vorübergehend nicht verfügbar.');
+  const origin=getEnv('SUPABASE_URL'),secret=getEnv('SUPABASE_SERVICE_ROLE_KEY');
+  if(!origin||!secret)throw unavailable();
+  const hash=await clubEmailSnapshotKey(key),candidates=eligibleClubEmailSponsors(sponsors).slice(0,4);
+  const r=await fetcher(origin+'/rest/v1/rpc/email_sponsor_snapshot',{method:'POST',headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({snapshot_key:hash,candidates}),signal:AbortSignal.timeout(5000)});
+  let saved;
+  if(r.ok) saved=await r.json();
+  else {
+    const error=await r.json().catch(()=>null),databaseUrl=getEnv('SUPABASE_DB_URL');
+    if(r.status!==401||error?.code!=='PGRST303'||error?.message!=='JWT issued at future'||!databaseUrl)throw unavailable();
+    try {
+      const db=await connect(databaseUrl);
+      saved=await db.begin(async sql=>{
+        await sql`set local role service_role`;
+        const rows=await sql`select public.email_sponsor_snapshot(${hash},${sql.json(candidates)}::jsonb) as sponsors`;
+        return rows[0]?.sponsors;
+      });
+    } catch {throw unavailable();}
+  }
+  if(!Array.isArray(saved))throw new Error('Ungültige E-Mail-Vorbereitung.');
+  return eligibleClubEmailSponsors(saved).slice(0,4);
+}
+
+export function createClubEmailPreparer({loadSponsors=loadClubEmailSponsors,freezeSponsors=rememberClubEmailSponsors,warn=code=>console.warn(code)}={}) {
+  const cache=new WeakMap();
+  // Optional decoration must never prevent delivery. Keep warnings free of mail
+  // content, addresses, provider responses and database connection details.
+  const report=code=>{try{warn(code);}catch{}};
+  return async(message,{idempotencyKey}={})=>{
+    const envelope={...message};
+    for(const field of ['to','cc','bcc'])if(Array.isArray(envelope[field]))envelope[field]=[...envelope[field]];
+    const fingerprint=JSON.stringify([envelope.subject,envelope.html,envelope.text,idempotencyKey]);
+    const previous=cache.get(message);
+    if(previous?.fingerprint===fingerprint){
+      const rendered=await previous.work;
+      return {...envelope,html:rendered.html,...(rendered.text!==undefined?{text:rendered.text}:{})};
+    }
+    const work=(async()=>{
+      const mail=standardizeClubEmail(envelope);
+      if(!mail.html.includes(BSV_EMAIL_SPONSOR_SLOT))return mail;
+      if(hasSpecificEmailSponsors(mail.html))return {...mail,html:mail.html.replace(BSV_EMAIL_SPONSOR_SLOT,'')};
+      let sponsors=[];
+      try{sponsors=eligibleClubEmailSponsors(await loadSponsors());}
+      catch{report('club_email_sponsor_load_failed');}
+      if(idempotencyKey){
+        // Still read an existing snapshot when the feed fails. A snapshot
+        // failure uses no sponsors; the provider key remains unchanged so a
+        // retry cannot create a duplicate message.
+        try{sponsors=eligibleClubEmailSponsors(await freezeSponsors(idempotencyKey,sponsors));}
+        catch{sponsors=[];report('club_email_sponsor_snapshot_failed');}
+      }
+      const footer=buildClubSponsorFooter(sponsors);
+      return {...mail,html:mail.html.replace(BSV_EMAIL_SPONSOR_SLOT,footer.html),text:(mail.text||clubEmailPlainText(envelope.html)||mail.subject||'')+footer.text};
+    })();
+    cache.set(message,{fingerprint,work});
+    try{return await work;}catch(error){cache.delete(message);throw error;}
+  };
+}
+
 export const prepareClubEmail=createClubEmailPreparer();
 
 export async function clubEmailSnapshotKey(key){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bsv-email/v1/'+key))),b=>b.toString(16).padStart(2,'0')).join('');}

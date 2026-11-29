@@ -1,4 +1,4 @@
-import {standardizeClubEmail,BSV_EMAIL_SPONSOR_SLOT,buildClubSponsorFooter} from '../_shared/club-email.mjs';
+import {bsvEmailDocument,BSV_EMAIL_SPONSOR_SLOT,buildClubSponsorFooter} from '../_shared/club-email.mjs';
 const SITE = 'https://bsvnordstern.de';
 export const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeUrl = (value) => {
@@ -65,23 +65,20 @@ export function renderNewsletterEmail({ kind, email, actionUrl, sponsors = [], t
   if (!confirmation && unsubscribeLinks.some(([, url]) => !safeUrl(url))) throw new Error('invalid_unsubscribe_url');
   const unsubscribeHtml = confirmation ? '' : `<br>Du kannst jedes Angebot unabhängig abbestellen:<br>${unsubscribeLinks.map(([label, url]) => `<a href="${escapeHtml(url)}" style="color:#f4d638;">${label} abmelden</a>`).join(' · ')}`;
   const unsubscribeText = confirmation ? '' : `\n${unsubscribeLinks.map(([label, url]) => `${label} abmelden: ${url}`).join('\n')}\nDie Abmeldung gilt nur für das jeweilige Angebot.`;
-  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(subject)}</title><style>body{margin:0}table{border-collapse:collapse}a{overflow-wrap:anywhere}@media(max-width:600px){.section{padding:26px 22px!important}.headline{font-size:34px!important}.partner{display:block!important;width:auto!important}}</style></head>
-<body style="margin:0;background:#edf0e9;color:#193c2c;font-family:Arial,Helvetica,sans-serif;">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${confirmation ? 'Nur noch deine E-Mail-Adresse bestätigen – dann bist du dabei.' : 'Deine Anmeldung ist bestätigt. Freu dich auf Post aus deinem Verein.'}</div>
-<table role="presentation" width="100%" style="background:#edf0e9;"><tr><td align="center" style="padding:24px 12px;">
-<!--[if mso]><table role="presentation" width="720"><tr><td><![endif]-->
-<table role="presentation" width="100%" style="max-width:720px;background:white;border:4px solid #17613a;">
-<tr><td class="section" style="padding:32px 40px;background:#092f20;border-top:6px solid #f4d638;">
-<table role="presentation" width="100%"><tr><td><p style="margin:0;color:#f4d638;font-size:13px;letter-spacing:2px;font-weight:bold;">${both ? 'DEINE E-MAIL-AUSWAHL' : infoOnly ? 'INFORMATIONEN AUS DEM VEREIN' : 'UNSER NEWSLETTER'}</p><p style="color:#d7e5dc;font-size:13px;">BSV Nordstern Radolfzell · Seit 1956</p></td><td width="76"><a href="${SITE}/"><img src="${SITE}/images/verein/wappen/bsv-nordstern.png" width="76" height="72" alt="BSV Nordstern" style="display:block;border:0;"></a></td></tr></table>
-<h1 class="headline" style="margin:28px 0 8px;color:white;font-size:44px;line-height:1.05;letter-spacing:-1px;">${headline}</h1></td></tr>
-<tr><td class="section" style="padding:36px 40px;font-size:16px;line-height:1.7;">
+  const html = bsvEmailDocument({
+    title: headline.replace(/<br>/g, '\n'),
+    subtitle: both ? 'Deine E-Mail-Auswahl' : infoOnly ? 'Informationen aus dem Verein' : 'Nordstern Post',
+    preheader: confirmation ? 'Nur noch deine E-Mail-Adresse bestätigen – dann bist du dabei.' : 'Deine Anmeldung ist bestätigt. Freu dich auf Post aus deinem Verein.',
+    styles: 'a{overflow-wrap:anywhere}@media(max-width:600px){.section{padding:26px 22px!important}}',
+    bodyRows: `<tr><td class="section" style="padding:36px 40px;font-size:16px;line-height:1.7;">
 <p style="margin-top:0;">Hallo, liebe Nordstern-Freundin, lieber Nordstern-Freund!</p><p>${intro}</p>
 <table role="presentation"><tr><td style="background:#f4d638;border-radius:4px;"><a href="${escapeHtml(buttonUrl)}" style="display:inline-block;padding:15px 24px;color:#092f20;font-weight:bold;text-decoration:none;">${buttonLabel} →</a></td></tr></table>
 ${confirmation ? `<p style="font-size:12px;line-height:1.6;">Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br><a href="${escapeHtml(actionUrl)}" style="color:#164f32;word-break:break-all;">${escapeHtml(actionUrl)}</a></p>` : ''}
 ${!infoOnly ? '<p style="padding:16px;background:#f4f1e8;"><strong>Unser Newsletter entsteht gerade.</strong><br>Wir arbeiten aktuell am Konzept. Die ersten Sendungen folgen in absehbarer Zeit. Mit deiner bestätigten Anmeldung bist du zum Start dabei.</p>' : ''}<p>${note}</p><p style="margin-bottom:0;">Grün-weiße Grüße<br><strong>Dein BSV Nordstern Radolfzell</strong><br><span style="color:#164f32;">#aufgehtsgrün</span></p></td></tr>
 ${buildClubSponsorFooter(sponsors).html}
-<tr><td class="section" style="padding:28px 40px;background:#092f20;color:white;font-size:13px;line-height:1.8;"><strong>BSV Nordstern e.V. Radolfzell</strong><br>Schlesierstraße 43 · 78315 Radolfzell<br><a href="mailto:info@bsvnordstern.de" style="color:white;">info@bsvnordstern.de</a><p><a href="${SITE}/impressum" style="color:#d7e5dc;">Impressum</a> · <a href="${SITE}/datenschutz#newsletter" style="color:#d7e5dc;">Datenschutz</a></p><p style="color:#d7e5dc;font-size:12px;">Diese Nachricht gehört zu deiner Anmeldung (${subscriptionLabel}) für ${escapeHtml(email)}.${unsubscribeHtml}</p></td></tr>
-</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
+`,
+    footerHtml: `<tr><td class="section" style="padding:28px 40px;background:#092f20;color:white;font-size:13px;line-height:1.8;"><strong>BSV Nordstern e.V. Radolfzell</strong><br>Schlesierstraße 43 · 78315 Radolfzell<br><a href="mailto:info@bsvnordstern.de" style="color:white;">info@bsvnordstern.de</a><p><a href="${SITE}/impressum" style="color:#d7e5dc;">Impressum</a> · <a href="${SITE}/datenschutz#newsletter" style="color:#d7e5dc;">Datenschutz</a></p><p style="color:#d7e5dc;font-size:12px;">Diese Nachricht gehört zu deiner Anmeldung (${subscriptionLabel}) für ${escapeHtml(email)}.${unsubscribeHtml}</p></td></tr>`,
+  }).replace(BSV_EMAIL_SPONSOR_SLOT, '');
   const text = `${subject}\n\nHallo, liebe Nordstern-Freundin, lieber Nordstern-Freund!\n\n${intro}\n\n${!infoOnly ? 'Unser Newsletter entsteht gerade: Wir arbeiten aktuell am Konzept. Die ersten Sendungen folgen in absehbarer Zeit. Mit deiner bestätigten Anmeldung bist du zum Start dabei.\n\n' : ''}${buttonLabel}: ${buttonUrl}\n\n${note}\n\nGrün-weiße Grüße\nDein BSV Nordstern Radolfzell\n#aufgehtsgrün\n\nDanke an unsere Partner, die Sport und Gemeinschaft beim BSV unterstützen.\n${sponsors.map((partner) => `${partner.name}: ${partner.website}`).join('\n')}\nAlle BSV-Partner: ${SITE}/werbepartner\n\nBSV Nordstern e.V. Radolfzell\nSchlesierstraße 43 · 78315 Radolfzell\ninfo@bsvnordstern.de\nImpressum: ${SITE}/impressum\nDatenschutz: ${SITE}/datenschutz#newsletter\n\nDiese Nachricht gehört zu deiner Anmeldung (${subscriptionLabel}) für ${email}.${unsubscribeText}\n`;
-  const styled=standardizeClubEmail({to:email,subject,html,text});return {...styled,html:styled.html.replace(BSV_EMAIL_SPONSOR_SLOT,'')};
+  return {to:email,subject,html,text};
 }

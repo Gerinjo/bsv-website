@@ -16,11 +16,20 @@ function bsvMembershipFailureAlert($context, $config, $internalDelivered, $trans
             return function_exists('mb_substr') ? mb_substr($text, 0, $limit, 'UTF-8') : substr($text, 0, $limit);
         };
         $reference = $clean($context['reference']);
+        $trainer = ($context['formType'] ?? '') === 'trainer-onboarding';
         $labels = array('documents' => 'Antragsunterlagen erstellen', 'internal' => 'Antrag an die Mitgliederverwaltung',
             'applicant' => 'Bestätigung an die Antragstellenden', 'team' => 'Trainerbenachrichtigung',
             'foerderverein' => 'Weiterleitung an den Förderverein', 'newsletter' => 'E-Mail-Einwilligung übernehmen');
+        if ($trainer) $labels = array_merge($labels, array(
+            'configuration' => 'Onboarding-Konfiguration laden',
+            'trainer-onboarding' => 'Trainerunterlagen an die Jugendleitung',
+            'trainer-keys' => 'Benachrichtigung zur Schlüsselübergabe',
+            'trainer-dfbnet' => 'Benachrichtigung für den DFBnet-Zugang',
+            'trainer-membership' => 'Mitgliedschaftsunterlagen an die Verwaltung',
+            'trainer-welcome' => 'Begrüßung und Unterlagen an die Familie',
+        ));
         $delivered = $internalDelivered();
-        $text = "Bei einer geprüften Online-Mitgliedsanmeldung ist ein technischer Fehler aufgetreten.\n\n" .
+        $text = ($trainer ? "Beim Trainer-Onboarding" : "Bei einer geprüften Online-Mitgliedsanmeldung") . " ist ein technischer Fehler aufgetreten.\n\n" .
             'Antragsnummer: ' . $reference . "\nZeitpunkt: " . (new DateTimeImmutable('now', new DateTimeZone('Europe/Berlin')))->format('d.m.Y H:i:s T') . "\n" .
             'Betroffener Schritt: ' . (isset($labels[$stage]) ? $labels[$stage] : 'Antragsverarbeitung') . "\n" .
             'Fehlercode: ' . $clean($reason, 80) . "\nHTTP-Status: " . (int)$httpStatus . "\ncURL-Code: " . (int)$curlCode . "\n\n" .
@@ -29,22 +38,27 @@ function bsvMembershipFailureAlert($context, $config, $internalDelivered, $trans
             'Kontaktperson: ' . $clean(isset($context['contactName']) ? $context['contactName'] : '') . "\n" .
             'Telefon Kontaktperson: ' . $clean(isset($context['contactPhone']) ? $context['contactPhone'] : '') . "\n" .
             'Abteilung: ' . $clean($context['department']) . "\nMannschaft: " . $clean($context['team']) . "\n\n" .
-            ($delivered
+            ($trainer
+                ? ($delivered
+                    ? "Die Hauptunterlagen wurden bereits an die Jugendleitung übermittelt. Bitte die betroffene Zusatznachricht prüfen und gezielt nachholen. Das Onboarding nicht erneut absenden lassen.\n"
+                    : "Der Eingang der Hauptunterlagen bei der Jugendleitung ist nicht bestätigt. Bitte die Familie kontaktieren und den Eingang prüfen, bevor sie erneut absendet. Die PDFs und Uploads sind nicht dauerhaft gespeichert.\n")
+                : ($delivered
                 ? "Der Hauptantrag wurde bereits an die Mitgliederverwaltung übermittelt. Bitte die betroffene Zusatznachricht prüfen. Kein erneuter Mitgliedsantrag erforderlich.\n"
-                : "Der Eingang des Hauptantrags bei der Mitgliederverwaltung ist nicht bestätigt. Bitte die Familie kontaktieren und den Eingang prüfen, bevor sie erneut absendet. Die Eingaben bleiben zunächst im geöffneten Formular erhalten.\n") .
+                : "Der Eingang des Hauptantrags bei der Mitgliederverwaltung ist nicht bestätigt. Bitte die Familie kontaktieren und den Eingang prüfen, bevor sie erneut absendet. Die Eingaben bleiben zunächst im geöffneten Formular erhalten.\n")) .
             "\nDiese Warnung enthält keine Bankdaten, Ausweise, Unterschriften oder Antragsanlagen.\n";
         $isTest = isset($context['test']) && $context['test'] === true;
-        if ($isTest) $text = "TEST DER FEHLERBENACHRICHTIGUNG – kein echter Mitgliedsantrag.\n\n" . $text;
+        if ($isTest) $text = "TEST DER FEHLERBENACHRICHTIGUNG – " . ($trainer ? "kein echtes Trainer-Onboarding." : "kein echter Mitgliedsantrag.") . "\n\n" . $text;
         $message = array('from' => 'BSV Nordstern <no-reply@bsvnordstern.de>',
             'to' => array('jerome.ernsberger@bsvnordstern.de'),
             'reply_to' => 'jerome.ernsberger@bsvnordstern.de',
-            'subject' => ($isTest ? 'TEST – ' : '') . 'BSV: Fehler bei Mitgliedsanmeldung ' . $reference,
+            'subject' => ($isTest ? 'TEST – ' : '') . ($trainer ? 'BSV: Fehler beim Trainer-Onboarding ' : 'BSV: Fehler bei Mitgliedsanmeldung ') . $reference,
             'text' => $text);
-        $idempotencyKey = 'membership-alert/' . hash('sha256', $reference . '/' . $stage);
-        if (is_file(__DIR__.'/club-email.php')) {
+        $idempotencyKey = ($trainer ? 'trainer-alert/' : 'membership-alert/') . hash('sha256', $reference . '/' . $stage);
+        try { if (is_file(__DIR__.'/club-email.php')) {
             require_once __DIR__.'/club-email.php';
-            $message=bsvClubEmailDecorate($message,$idempotencyKey,isset($transports['sponsors'])?call_user_func($transports['sponsors']):null);
-        }
+            // Alerts must work without the website sponsor feed or snapshot store.
+            $message=bsvClubEmailDecorate($message,$idempotencyKey,isset($transports['sponsors'])?call_user_func($transports['sponsors']):array());
+        }} catch (Throwable $exception) { /* Send the original plain text alert. */ }
         $resend = isset($transports['resend']) ? $transports['resend'] : function ($message, $key) use ($config) {
             if (empty($config['alert_resend_api_key']) || !function_exists('curl_init')) return false;
             $endpoint = getenv('BSV_MEMBERSHIP_ALERT_EMAIL_ENDPOINT');

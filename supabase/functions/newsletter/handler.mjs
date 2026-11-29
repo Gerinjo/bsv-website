@@ -46,7 +46,10 @@ export function createNewsletterHandler({ db, config, sendEmail, serviceKey, wor
   const processJob = (jobId = null) => processNewsletterJob({ db, config, sendEmail, fetcher, segmentId, infoSegmentId, contactsApiKey, jobId });
   const query = async (operation) => {
     const result = await operation;
-    if (result.error) throw new Error('database');
+    if (result.error) {
+      console.error('Newsletter-Datenbankzugriff fehlgeschlagen.', {code:result.error.code || 'unknown',clockRejected:result.error.code==='PGRST303' && result.error.message==='JWT issued at future'});
+      throw new Error('database');
+    }
     return result.data;
   };
   const link = (action, value) => `${siteUrl.replace(/\/$/, '')}/newsletter/${action}#token=${value}`;

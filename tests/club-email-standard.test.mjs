@@ -12,3 +12,37 @@ test('snapshot storage sends only hashed keys and approved public partner fields
 test('reusing a message object never reuses its previous recipient routing',async()=>{const prepare=createClubEmailPreparer({loadSponsors:async()=>pool.slice(0,4)}),m={to:['first@example.test'],cc:['copy-one@example.test'],subject:'Verein',html:'<p>Hallo</p>'};const first=await prepare(m);m.to[0]='second@example.test';m.cc=['copy-two@example.test'];const second=await prepare(m);assert.deepEqual(first.to,['first@example.test']);assert.deepEqual(second.to,['second@example.test']);assert.deepEqual(second.cc,['copy-two@example.test']);assert.equal(first.html,second.html);});
 
 test('HTML-only messages keep their original content in the generated text alternative',async()=>{const prepare=createClubEmailPreparer({loadSponsors:async()=>[]});const r=await prepare({subject:'Verein',html:'<!doctype html><html><head><style>SECRET-STYLE</style></head><body><p>Hallo Alex &amp; Team,</p><p>euer Termin ist am 5. November. <a href="https://example.test/confirm?token=fixture">Bestätigen</a></p></body></html>'});assert.match(r.text,/Hallo Alex & Team/);assert.match(r.text,/5. November/);assert.ok(r.text.includes('https://example.test/confirm?token=fixture'));assert.doesNotMatch(r.text,/SECRET-STYLE|<p>/);});
+
+test('a gateway clock rejection preserves the sponsor snapshot through bound SQL as service_role',async()=>{
+  const calls=[],saved=pool.slice(4),env={SUPABASE_URL:'https://project.test',SUPABASE_SERVICE_ROLE_KEY:'test',SUPABASE_DB_URL:'postgres://private-test'};
+  const sql=Object.assign(async(strings,...values)=>{calls.push({query:strings.join('?'),values});return strings.join('').includes('set local role')?[]:[{sponsors:saved}];},{json:value=>value});
+  const result=await rememberClubEmailSponsors('private-reference',pool.slice(0,4),{getEnv:k=>env[k],fetcher:async()=>Response.json({code:'PGRST303',message:'JWT issued at future'},{status:401}),connect:async url=>{assert.equal(url,env.SUPABASE_DB_URL);return {begin:fn=>fn(sql)};}});
+  assert.deepEqual(result,saved);assert.match(calls[0].query,/set local role service_role/);assert.match(calls[1].query,/select public.email_sponsor_snapshot/);assert.match(calls[1].values[0],/^[a-f0-9]{64}$/);assert.deepEqual(calls[1].values[1],pool.slice(0,4));assert.ok(!JSON.stringify(calls).includes('private-reference'));
+});
+
+test('snapshot recovery never replays other failures or silently changes the message',async()=>{
+  const env={SUPABASE_URL:'https://project.test',SUPABASE_SERVICE_ROLE_KEY:'test',SUPABASE_DB_URL:'postgres://private-test'};
+  for(const [status,error] of [[401,{code:'PGRST303',message:'JWT expired'}],[403,{code:'42501'}],[500,{code:'PGRST303',message:'JWT issued at future'}],[502,{code:'upstream'}]]){
+    await assert.rejects(rememberClubEmailSponsors('test',pool,{getEnv:k=>env[k],fetcher:async()=>Response.json(error,{status}),connect:()=>assert.fail('must not replay')}),/vorübergehend/);
+  }
+  await assert.rejects(rememberClubEmailSponsors('test',pool,{getEnv:k=>env[k],fetcher:async()=>{throw Error('network');},connect:()=>assert.fail('must not replay')}),/network/);
+  await assert.rejects(rememberClubEmailSponsors('test',pool,{getEnv:k=>env[k],fetcher:async()=>Response.json({code:'PGRST303',message:'JWT issued at future'},{status:401}),connect:()=>{throw Error('private password');}}),error=>/vorübergehend/.test(error.message)&&!error.message.includes('password'));
+});
+
+test('sponsor feed and snapshot failures never stop an email or lose its attachments',async()=>{
+  for(const failure of ['feed','snapshot','both']){
+    const warnings=[];
+    const prepare=createClubEmailPreparer({loadSponsors:async()=>{if(failure!=='snapshot')throw Error('private-address database-secret');return pool;},freezeSponsors:async(_key,candidates)=>{if(failure!=='feed')throw Error('private-address database-secret');return candidates;},warn:code=>warnings.push(code)});
+    const mail={to:['recipient@example.test'],reply_to:'reply@example.test',subject:'Unterlagen',html:'<p>Unterschriebene Unterlagen im Anhang</p>',text:'Unterschriebene Unterlagen im Anhang',attachments:[{filename:'signed.pdf',content:'TEST-DOCUMENT'}]};
+    const result=await prepare(mail,{idempotencyKey:'stable-key'});
+    assert.deepEqual(result.attachments,mail.attachments);assert.deepEqual(result.to,mail.to);assert.equal(result.reply_to,mail.reply_to);assert.match(result.html,/Unterschriebene Unterlagen/);assert.match(result.text,/Unterschriebene Unterlagen/);assert.doesNotMatch(result.html,/Partner \d|bsv-email-sponsor-slot/);assert.ok(warnings.length>0);assert.doesNotMatch(JSON.stringify(warnings),/private-address|database-secret/);
+    assert.deepEqual(await prepare(mail,{idempotencyKey:'stable-key'}),result);
+  }
+});
+
+test('a failed feed still uses the saved sponsor snapshot and a failed logger cannot block mail',async()=>{
+  const saved=pool.slice(0,4);let reads=0;
+  const prepare=createClubEmailPreparer({loadSponsors:async()=>{throw Error('feed');},freezeSponsors:async(key,candidates)=>{reads++;assert.equal(key,'retry');assert.deepEqual(candidates,[]);return saved;},warn:()=>{throw Error('logging failure');}});
+  const result=await prepare({subject:'Verein',html:'<p>Hallo</p>'},{idempotencyKey:'retry'});
+  assert.equal(reads,1);assert.equal((result.html.match(/width="25%"/g)||[]).length,4);
+});
