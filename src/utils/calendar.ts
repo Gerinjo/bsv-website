@@ -56,6 +56,9 @@ export type CalendarEvent = {
   date?: string;
   endDate?: string;
   registrationUrl?: string;
+  registrationRequired?: boolean | null;
+  feeText?: string;
+  eventType?: string;
   imageUrl?: string;
   imageAlt?: string;
 };

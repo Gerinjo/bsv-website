@@ -11,3 +11,7 @@ test('timed Suite events use Berlin time and discard unsafe public URLs',()=>{
 test('incomplete or malformed feeds fail explicitly instead of restoring deleted legacy dates',()=>{
  assert.throws(()=>suiteCalendarEvents({},sources));assert.throws(()=>suiteCalendarEvents({events:[{...event,calendar_group:'bad'}]},sources));assert.throws(()=>suiteCalendarEvents({events:[{...event,date:'2027-02-30'}]},sources));assert.deepEqual(suiteCalendarEvents({events:[]},sources),[]);
 });
+test('event details retain fees and unknown registration, and omit signup links when registration is unnecessary',()=>{
+ const [unknown]=suiteCalendarEvents({events:[event]},sources);assert.equal(unknown.registrationRequired,null);assert.equal(unknown.feeText,'');
+ const [no]=suiteCalendarEvents({events:[{...event,registration_required:false,fee_text:'8 Euro pro Meter'}]},sources);assert.equal(no.registrationRequired,false);assert.equal(no.feeText,'8 Euro pro Meter');assert.equal(no.registrationUrl,'');
+});

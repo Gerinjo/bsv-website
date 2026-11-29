@@ -167,9 +167,7 @@ const getEventType = (title: string) => {
                 class="date-card"
                 data-calendar-source={event.source.id}
                 style={`--source-color:${event.source.color};--source-soft:${event.source.softColor}`}
-                href={event.googleUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={`${withBase('/verein/termine')}?termin=${encodeURIComponent(event.id)}`}
               >
                 <div class="date-meta">
                   <span>{getEventType(event.title)}</span>
