@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import {
   CALENDAR_SOURCES,
-  loadClubCalendar,
+  loadLegacyClubCalendar as loadClubCalendar,
   parseCalendar,
   YOUTH_EVENTS_CALENDAR_URL,
   MATCHDAYS_CALENDAR_URL,

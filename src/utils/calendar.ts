@@ -1,3 +1,4 @@
+import {SUITE_EVENTS_URL,suiteCalendarEvents} from './suite-events.mjs';
 import { load } from 'cheerio';
 
 export const CLUB_CALENDAR_URL = 'https://calendar.google.com/calendar/ical/bsvnordsternradolfzell%40gmail.com/public/basic.ics';
@@ -52,6 +53,11 @@ export type CalendarEvent = {
   allDay: boolean;
   googleUrl: string;
   source: CalendarSource;
+  date?: string;
+  endDate?: string;
+  registrationUrl?: string;
+  imageUrl?: string;
+  imageAlt?: string;
 };
 
 const escapeHtml = (value: string) => value
@@ -181,7 +187,7 @@ export const parseCalendar = (ics: string, source: CalendarSource = CALENDAR_SOU
   }).sort((a, b) => a.start.getTime() - b.start.getTime());
 };
 
-export const loadClubCalendar = async () => {
+export const loadLegacyClubCalendar = async () => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -211,6 +217,19 @@ export const loadClubCalendar = async () => {
       eventCount: sourceEvents.length,
     })),
   };
+};
+
+export const loadClubCalendar = async () => {
+  try {
+    const response=await fetch(SUITE_EVENTS_URL,{signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw new Error('Vereinstermine nicht erreichbar.');
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const events=suiteCalendarEvents(await response.json(),CALENDAR_SOURCES).filter(event=>event.endDate>=today);
+    return {available:true,complete:true,events,sources:CALENDAR_SOURCES.map(source=>({...source,available:true,eventCount:events.filter(event=>event.source.id===source.id).length}))};
+  }catch(error){
+    console.warn('Club-Suite-Termine konnten nicht geladen werden:',error);
+    return {available:false,complete:false,events:[] as CalendarEvent[],sources:CALENDAR_SOURCES.map(source=>({...source,available:false,eventCount:0}))};
+  }
 };
 
 let cachedClubCalendar: ReturnType<typeof loadClubCalendar> | undefined;
