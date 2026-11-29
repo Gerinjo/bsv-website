@@ -47,3 +47,13 @@ test('UI foreground, borders and dark surfaces follow each palette beyond the ho
  }
  const girls=clubBrandVariables(schemes[1]);assert.equal(girls['--bsv-deep'],'#241234');assert.equal(girls['--bsv-shadow-rgb'],'98 50 140');assert.notEqual(girls['--bsv-border'],clubBrandVariables(CLUB_BRAND_DEFAULT)['--bsv-border']);
 });
+
+
+test('dark BSV accents use white text on buttons and readable accents on dark panels',()=>{
+ const colors={background:'#ffffff',panel:'#164f32',primary:'#e4e7e5',accent:'#164f32',muted:'#d2d8d4',surface:'#f5f6f5',ink:'#26332c'};
+ const v=clubBrandVariables(colors);
+ assert.equal(v['--bsv-on-accent'],'#ffffff');assert.equal(v['--bsv-accent-on-dark'],'#ffffff');assert.equal(v['--bsv-accent-on-light'],colors.accent);assert.equal(v['--bsv-on-primary'],colors.ink);assert.equal(v['--bsv-on-accent-hover'],'#ffffff');
+ const luminance=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
+ const contrast=(a,b)=>{const x=[luminance(a),luminance(b)].sort((a,b)=>a-b);return (x[1]+.05)/(x[0]+.05);};
+ for(const palette of [colors,CLUB_BRAND_DEFAULT,CLUB_BRAND_PRIDE]){const vars=clubBrandVariables(palette);for(const [text,bg] of [[vars['--bsv-on-accent'],palette.accent],[vars['--bsv-on-accent-hover'],vars['--bsv-accent-hover']],[vars['--bsv-accent-on-dark'],palette.panel],[vars['--bsv-accent-on-light'],palette.surface]])assert.ok(contrast(text,bg)>=4.5,`${text} on ${bg}`);}
+});

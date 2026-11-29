@@ -143,12 +143,14 @@ const friendlyMatchTeamPaths = [
 		min-height: 100%;
 		overflow-x: clip;
 		font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-		color: var(--bsv-ink, #17251b);
+		color: var(--bsv-context-ink, var(--bsv-ink, #17251b));
 		background: var(--bsv-soft, #f4f7f4);
 		-webkit-font-smoothing: antialiased;
+		--bsv-context-accent: var(--bsv-accent-on-light, #164f32);
+		--bsv-context-ink: initial;
 	}
 	* { box-sizing: border-box; }
-	::selection { background: var(--bsv-yellow, #f4d638); color: var(--bsv-green-dark, #092f20); }
+	::selection { background: var(--bsv-yellow, #f4d638); color: var(--bsv-on-accent, #10251a); --bsv-context-accent: var(--bsv-on-accent, #10251a); --bsv-context-ink: var(--bsv-on-accent, #10251a); }
 	:global(.contact-icons .contact-direct) {
 		width: 40px;
 		height: 40px;
@@ -158,19 +160,23 @@ const friendlyMatchTeamPaths = [
 		border: 1px solid rgb(var(--bsv-shadow-rgb, 9 47 32) / 22%);
 		border-radius: 50%;
 		background: white;
-		color: var(--bsv-green, #164f32);
+		color: var(--bsv-context-ink, var(--bsv-green, #164f32));
 		font-size: 1rem;
 		font-weight: 900;
 		line-height: 1;
 		text-decoration: none;
 		transition: .18s ease;
+		--bsv-context-accent: var(--bsv-accent-on-light, #164f32);
+		--bsv-context-ink: initial;
 	}
 	:global(.contact-icons .contact-direct:hover),
 	:global(.contact-icons .contact-direct:focus-visible) {
 		border-color: var(--bsv-yellow, #f4d638);
 		background: var(--bsv-yellow, #f4d638);
-		color: var(--bsv-green-dark, #092f20);
+		color: var(--bsv-on-accent, #10251a);
 		transform: translateY(-1px);
+		--bsv-context-accent: var(--bsv-on-accent, #10251a);
+		--bsv-context-ink: var(--bsv-on-accent, #10251a);
 	}
 	:global(.d-girls-cta > .team-inquiry-actions) {
 		position: relative;
@@ -189,13 +195,15 @@ const friendlyMatchTeamPaths = [
 		justify-content: space-between;
 		gap: 28px;
 		background: var(--bsv-green-dark, #092f20);
-		color: white;
+		color: var(--bsv-on-dark, #ffffff);
 		font-size: .8rem;
 		font-weight: 900;
 		text-decoration: none;
+		--bsv-context-accent: var(--bsv-accent-on-dark, #ffffff);
+		--bsv-context-ink: var(--bsv-on-dark, #ffffff);
 	}
 	:global(.d-girls-cta > .team-inquiry-actions > a span) {
-		color: var(--bsv-yellow, #f4d638);
+		color: var(--bsv-context-ink, var(--bsv-context-accent, var(--bsv-yellow, #f4d638)));
 	}
 	@media (max-width: 900px) {
 		:global(.d-girls-cta > .team-inquiry-actions) {

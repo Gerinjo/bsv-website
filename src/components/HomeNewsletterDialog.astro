@@ -70,9 +70,11 @@ import { withBase } from '../utils/paths';
     border-top: 6px solid var(--bsv-yellow, #f4d638);
     border-radius: 12px;
     background: #fff;
-    color: var(--bsv-green-dark, #092f20);
+    color: var(--bsv-context-ink, var(--bsv-green-dark, #092f20));
     font-family: inherit;
     box-shadow: 0 24px 90px rgb(0 0 0 / 20%);
+    --bsv-context-accent: var(--bsv-accent-on-light, #164f32);
+    --bsv-context-ink: initial;
   }
 
   .newsletter-launch-dialog::backdrop {
@@ -95,10 +97,12 @@ import { withBase } from '../utils/paths';
     border: 1px solid #d9e4d8;
     border-radius: 50%;
     background: #f0f4ef;
-    color: var(--bsv-green, #164f32);
+    color: var(--bsv-context-ink, var(--bsv-green, #164f32));
     font: inherit;
     font-size: 1.75rem;
     cursor: pointer;
+    --bsv-context-accent: var(--bsv-accent-on-light, #164f32);
+    --bsv-context-ink: initial;
   }
   .mail-symbol {
     display: grid;
@@ -108,13 +112,15 @@ import { withBase } from '../utils/paths';
     margin-bottom: 24px;
     border-radius: 50%;
     background: var(--bsv-yellow, #f4d638);
-    color: var(--bsv-green-dark, #092f20);
+    color: var(--bsv-on-accent, #10251a);
+    --bsv-context-accent: var(--bsv-on-accent, #10251a);
+    --bsv-context-ink: var(--bsv-on-accent, #10251a);
   }
-  .eyebrow { margin: 0 0 12px; color: var(--bsv-green, #164f32); font-size: .75rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
+  .eyebrow { margin: 0 0 12px; color: var(--bsv-context-ink, var(--bsv-green, #164f32)); font-size: .75rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
   h2 { margin: 0 0 22px; font-size: clamp(1.9rem, 6vw, 2.75rem); line-height: 1.08; letter-spacing: -.035em; }
-  h2 em { color: var(--bsv-green, #164f32); font-family: Georgia, serif; font-weight: 400; }
-  #newsletter-launch-description p { margin: 0 0 16px; color: #53675b; font-size: .95rem; line-height: 1.7; }
-  #newsletter-launch-description strong { color: var(--bsv-green-dark, #092f20); }
+  h2 em { color: var(--bsv-context-ink, var(--bsv-green, #164f32)); font-family: Georgia, serif; font-weight: 400; }
+  #newsletter-launch-description p { margin: 0 0 16px; color: var(--bsv-context-ink, #53675b); font-size: .95rem; line-height: 1.7; }
+  #newsletter-launch-description strong { color: var(--bsv-context-ink, var(--bsv-green-dark, #092f20)); }
   .signup-link {
     display: flex;
     align-items: center;
@@ -123,15 +129,17 @@ import { withBase } from '../utils/paths';
     margin-top: 26px;
     padding: 16px 20px;
     background: var(--bsv-yellow, #f4d638);
-    color: var(--bsv-green-dark, #092f20);
+    color: var(--bsv-on-accent, #10251a);
     font-size: .9rem;
     font-weight: 850;
     line-height: 1.5;
     text-decoration: none;
+    --bsv-context-accent: var(--bsv-on-accent, #10251a);
+    --bsv-context-ink: var(--bsv-on-accent, #10251a);
   }
   .signup-link span { flex-shrink: 0; }
   .signup-link:hover { filter: brightness(1.08); }
-  .newsletter-note { margin: 14px 0; color: #53675b; font-size: .78rem; line-height: 1.5; text-align: center; }
+  .newsletter-note { margin: 14px 0; color: var(--bsv-context-ink, #53675b); font-size: .78rem; line-height: 1.5; text-align: center; }
   .later-button {
     display: block;
     min-height: 44px;
@@ -139,14 +147,14 @@ import { withBase } from '../utils/paths';
     padding: 10px 16px;
     border: 0;
     background: transparent;
-    color: var(--bsv-green, #164f32);
+    color: var(--bsv-context-ink, var(--bsv-green, #164f32));
     font: inherit;
     font-size: .85rem;
     text-decoration: underline;
     text-underline-offset: 4px;
     cursor: pointer;
   }
-  button:hover { background: #e6eee3; }
+  button:hover { background: #e6eee3; --bsv-context-accent: var(--bsv-accent-on-light, #164f32); --bsv-context-ink: initial; }
   button:focus-visible, a:focus-visible { outline: 3px solid var(--bsv-green, #164f32); outline-offset: 4px; }
   h2:focus { outline: none; }
   @media (max-width: 500px) {
