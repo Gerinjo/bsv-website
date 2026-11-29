@@ -38,20 +38,13 @@ const eventTime = new Intl.DateTimeFormat('de-DE', {
   </section>
 )}
 
-<section class="youth-menu-event" aria-label="Nächster Jugendtermin">
+<section class="youth-menu-event" aria-label="Nächster Jugendtermin" data-calendar-live="youth-menu">
   <span>Nächster Jugendtermin</span>
-  {nextYouthEvent ? (
-    <a class="youth-menu-event-card" href={youthEventsHref}>
-      <time datetime={nextYouthEvent.start.toISOString()}>
-        {eventDate.format(nextYouthEvent.start)}
-        {!nextYouthEvent.allDay && ` · ${eventTime.format(nextYouthEvent.start)} Uhr`}
-      </time>
-      <strong>{nextYouthEvent.title}</strong>
-      <b aria-hidden="true">↗</b>
-    </a>
-  ) : (
-    <p>Neue Termine folgen.</p>
-  )}
+  <a class="youth-menu-event-card" href={youthEventsHref} hidden={!nextYouthEvent}>
+    <time datetime={nextYouthEvent?.start.toISOString()}>{nextYouthEvent && eventDate.format(nextYouthEvent.start)}{nextYouthEvent && !nextYouthEvent.allDay && ` · ${eventTime.format(nextYouthEvent.start)} Uhr`}</time>
+    <strong>{nextYouthEvent?.title}</strong><b aria-hidden="true">↗</b>
+  </a>
+  <p data-calendar-menu-empty hidden={Boolean(nextYouthEvent)}>Neue Termine folgen.</p>
   <a class="youth-menu-events-link" href={youthEventsHref}>Alle Jugendtermine <b aria-hidden="true">↗</b></a>
 </section>
 
@@ -82,6 +75,7 @@ const eventTime = new Intl.DateTimeFormat('de-DE', {
   .youth-menu-sponsor-grid img { display:block; width:100%; max-width:230px; height:52px; min-width:0; object-fit:contain; }
   .youth-menu-sponsor-grid > a { transition:transform .18s ease,box-shadow .18s ease; }
   .youth-menu-sponsor-grid > a:hover,.youth-menu-sponsor-grid > a:focus-visible { outline:none; transform:translateY(-2px); box-shadow:0 7px 16px rgb(15 35 19 / 14%); }
+  .youth-menu-event [hidden]{display:none}
   .youth-menu-event { margin-top:10px; padding:15px 17px 14px; border-top:3px solid #8e3e78; background:#faf4f8; }
   .youth-menu-event > span { display:block; margin-bottom:9px; color:#8e3e78; font-size:.6rem; font-weight:950; letter-spacing:.12em; text-transform:uppercase; }
   .youth-menu-event-card { position:relative; min-height:68px; padding:12px 42px 12px 13px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; border-left:4px solid #8e3e78; background:white; color:#17251b; text-decoration:none; transition:transform .18s ease,box-shadow .18s ease; }

@@ -9,22 +9,23 @@ const registration = event.registrationRequired === false ? 'Keine Anmeldung erf
 const timeFormat = new Intl.DateTimeFormat('de-DE', { timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit' });
 ---
 <dialog id={`event-${event.id}`} class="calendar-event-dialog" aria-labelledby={`event-title-${event.id}`}>
-  <div class="event-dialog-head"><span>{typeLabel[event.eventType || ''] || event.source.label}</span><form method="dialog"><button type="submit" aria-label="Veranstaltungsdetails schließen">Schließen ✕</button></form></div>
+  <div class="event-dialog-head"><span data-event-type>{typeLabel[event.eventType || ''] || event.source.label}</span><form method="dialog"><button type="submit" aria-label="Veranstaltungsdetails schließen">Schließen ✕</button></form></div>
   <h2 id={`event-title-${event.id}`}>{event.title}</h2>
-  {event.imageUrl && <img src={event.imageUrl} alt={event.imageAlt || event.title} width="720" height="405" loading="lazy" />}
+  <img hidden={!event.imageUrl} src={event.imageUrl || undefined} alt={event.imageAlt || event.title} width="720" height="405" loading="lazy" />
   <dl>
-    <div><dt>Termin</dt><dd>{germanDateFormat.format(event.start)}{event.endDate && event.date !== event.endDate && ` – ${germanDateFormat.format(new Date(event.endDate+'T12:00:00Z'))}`}</dd></div>
-    <div><dt>Uhrzeit</dt><dd>{event.allDay ? 'Uhrzeit noch nicht angegeben' : `${timeFormat.format(event.start)} – ${timeFormat.format(event.end)} Uhr`}</dd></div>
-    {event.location && <div><dt>Ort</dt><dd>{event.location}</dd></div>}
-    <div><dt>Anmeldung</dt><dd>{registration}</dd></div>
-    <div><dt>Gebühr / Kosten</dt><dd>{event.feeText || 'Noch nicht angegeben'}</dd></div>
+    <div><dt>Termin</dt><dd data-event-date>{germanDateFormat.format(event.start)}{event.endDate && event.date !== event.endDate && ` – ${germanDateFormat.format(new Date(event.endDate+'T12:00:00Z'))}`}</dd></div>
+    <div><dt>Uhrzeit</dt><dd data-event-time>{event.allDay ? 'Uhrzeit noch nicht angegeben' : `${timeFormat.format(event.start)} – ${timeFormat.format(event.end)} Uhr`}</dd></div>
+    <div data-event-location hidden={!event.location}><dt>Ort</dt><dd>{event.location}</dd></div>
+    <div><dt>Anmeldung</dt><dd data-event-registration>{registration}</dd></div>
+    <div><dt>Gebühr / Kosten</dt><dd data-event-fee>{event.feeText || 'Noch nicht angegeben'}</dd></div>
   </dl>
-  {event.description && <div class="event-dialog-description" set:html={sanitizeCalendarHtml(event.description)} />}
+  <div class="event-dialog-description" hidden={!event.description} set:html={sanitizeCalendarHtml(event.description)} />
   <div class="event-dialog-actions">
-    {event.registrationRequired !== false && event.registrationUrl && <a class="event-register" href={event.registrationUrl} target="_blank" rel="noopener">Zur Anmeldung ↗</a>}
-    <a href={event.googleUrl} target="_blank" rel="noopener">Zum Kalender hinzufügen ↗</a>
+    <a class="event-register" hidden={event.registrationRequired === false || !event.registrationUrl} href={event.registrationUrl || undefined} target="_blank" rel="noopener">Zur Anmeldung ↗</a>
+    <a data-event-calendar-link href={event.googleUrl} target="_blank" rel="noopener">Zum Kalender hinzufügen ↗</a>
   </div>
 </dialog>
 <style>
+  .calendar-event-dialog [hidden],.calendar-event-dialog dl div[hidden]{display:none}
   .calendar-event-dialog{box-sizing:border-box;width:min(720px,calc(100% - 24px));max-height:90vh;overflow:auto;padding:28px;border:1px solid #d4ded7;border-radius:14px;background:#fff;color:#183c2a;box-shadow:0 20px 80px #092f2040}.calendar-event-dialog::backdrop{background:#092f2099}.event-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:18px}.event-dialog-head span{font-size:.7rem;text-transform:uppercase;font-weight:800;letter-spacing:.08em}.event-dialog-head form{margin:0}.event-dialog-head button{border:0;border-radius:6px;background:#edf4ef;color:#183c2a;padding:10px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}.calendar-event-dialog h2{margin:22px 0;font-family:Georgia,serif;font-size:clamp(1.6rem,5vw,2.2rem);line-height:1.2}.calendar-event-dialog img{display:block;width:100%;height:auto;max-height:320px;object-fit:cover;border-radius:8px;margin-bottom:24px}.calendar-event-dialog dl{display:grid;gap:14px;margin:24px 0}.calendar-event-dialog dl div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:14px;border-bottom:1px solid #e2e9e4;padding-bottom:12px}.calendar-event-dialog dt{font-size:.8rem;color:#63776b}.calendar-event-dialog dd{margin:0;font-weight:700;overflow-wrap:anywhere}.event-dialog-description{color:#52675a;white-space:pre-line;line-height:1.65}.event-dialog-actions{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:24px}.event-dialog-actions a{font-size:.85rem;color:#164f32;font-weight:800}.event-dialog-actions .event-register{padding:12px 16px;border-radius:6px;background:#164f32;color:#fff;text-decoration:none}button:focus-visible,a:focus-visible{outline:3px solid #91c82f;outline-offset:3px}@media(max-width:520px){.calendar-event-dialog{padding:20px}.calendar-event-dialog dl div{grid-template-columns:1fr;gap:6px}}
 </style>

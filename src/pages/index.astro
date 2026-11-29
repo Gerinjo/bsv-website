@@ -9,7 +9,7 @@ import HomeNextMatch from '../components/HomeNextMatch.astro';
 import HomeTournamentCarousel from '../components/HomeTournamentCarousel.astro';
 import HomeNewsletterDialog from '../components/HomeNewsletterDialog.astro';
 import Layout from '../layouts/Layout.astro';
-import { loadClubCalendar } from '../utils/calendar';
+import { loadClubCalendar, CALENDAR_SOURCES } from '../utils/calendar';
 import { withBase } from '../utils/paths';
 import { Image } from 'astro:assets';
 import heroPlayer from '../assets/fussball/hero-player.png';
@@ -26,6 +26,7 @@ const departments = [
 ];
 
 const { events: calendarEvents, available: calendarAvailable } = await loadClubCalendar();
+const templateEvent = {id: '', title: '', start: new Date('2000-01-01T00:00:00Z'), source: CALENDAR_SOURCES[0]};
 const upcomingEvents = calendarEvents.slice(0, 4);
 
 const getEventType = (title: string) => {
@@ -160,6 +161,9 @@ const getEventType = (title: string) => {
           <a href={withBase('/verein/termine')}>Alle Termine <span>→</span></a>
         </div>
 
+        <div data-calendar-live="home" data-calendar-base={withBase('/verein/termine')}>
+        <p data-calendar-warning role="status" hidden>Termine konnten gerade nicht aktualisiert werden. Angezeigt wird der letzte verfügbare Stand.</p>
+        <div data-calendar-home-events>
         {calendarAvailable && upcomingEvents.length ? (
           <div class="dates-grid">
             {upcomingEvents.map((event) => (
@@ -181,6 +185,25 @@ const getEventType = (title: string) => {
         ) : (
           <div class="dates-empty">Aktuell sind keine kommenden Vereinstermine verfügbar.</div>
         )}
+        </div>
+        <template data-calendar-grid-template><div class="dates-grid"></div></template>
+        <template data-calendar-empty-template><div class="dates-empty">Aktuell sind keine kommenden Vereinstermine eingetragen.</div></template>
+        <template data-calendar-event-template>{[templateEvent].map(event => (
+              <a
+                class="date-card"
+                data-calendar-source={event.source.id}
+                style={`--source-color:${event.source.color};--source-soft:${event.source.softColor}`}
+                href={`${withBase('/verein/termine')}?termin=${encodeURIComponent(event.id)}`}
+              >
+                <div class="date-meta">
+                  <span>{getEventType(event.title)}</span>
+                  <time datetime={event.start.toISOString()}>{compactDateFormat.format(event.start)}</time>
+                </div>
+                <strong>{event.title}</strong>
+                <b aria-hidden="true">↗</b>
+              </a>
+        ))}</template>
+        </div>
         <HomeSponsorShowcase />
       </div>
     </section>
@@ -366,6 +389,7 @@ const getEventType = (title: string) => {
   .date-meta time { color: var(--bsv-ink, #27392f); font-size: .82rem; font-weight: 950; letter-spacing: .01em; text-transform: none; }
   .date-card > strong { margin-top: 9px; font-size: 1.05rem; line-height: 1.18; }
   .date-card > b { position: absolute; right: 15px; bottom: 13px; color: var(--source-color,#6f9b18); font-size: .82rem; }
+  [data-calendar-live="home"] [hidden]{display:none}
   .dates-empty { padding: 24px; border-left: 4px solid var(--yellow); background: white; color: var(--bsv-ui-muted, #64736a); }
 
   .join-section { padding: 110px 0; }

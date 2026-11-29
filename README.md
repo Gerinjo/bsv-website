@@ -223,6 +223,14 @@ Unter `/app` finden Besucher die Installationshilfe für Android und iOS. Ein Li
 
 Bei Änderungen an der Offline-Seite die Cache-Version in `public/sw.js` erhöhen. Alte Caches werden ausschließlich innerhalb des eigenen Namensraums und Scopes gelöscht. Der Worker aktualisiert sich ohne erzwungenes Neuladen offener Formulare. Zur lokalen Prüfung `npm run build` und `npm run preview` verwenden; der Dev-Modus registriert keinen Worker. Verhaltenstests: `node --test tests/pwa-worker.test.mjs`.
 
+## Vereinstermine aus der Club Suite
+
+Die Startseite, `/verein/termine`, `/jugend/termine` und der nächste Jugendtermin im Menü laden veröffentlichte Veranstaltungen direkt aus dem öffentlichen Suite-Endpunkt `website-events-feed`. `src/utils/calendar-live.mjs` aktualisiert die Anzeige beim Seitenaufruf, bei der Rückkehr in einen Tab und in sichtbaren Tabs alle 60 Sekunden mit `cache: no-store`. Neue und geänderte Termine erscheinen ohne Website-Build; gelöschte oder zurückgezogene Termine verschwinden nach dem nächsten erfolgreichen Abruf. Entwürfe werden vom Feed ausgeschlossen.
+
+Der beim Build geladene Stand bleibt als erste Anzeige und ohne JavaScript nutzbar. Bei einem Ausfall bleibt der letzte verfügbare Stand mit einem Hinweis stehen. Eine erfolgreiche leere Antwort entfernt die alten Termine. Filter, Monatsgruppen, Anzahlen und Detaildialoge werden mit den aktuellen Daten neu aufgebaut; offene Detaildialoge bleiben bis zum Schließen erhalten. Datum und Uhrzeit verwenden Europe/Berlin. Details und Anmeldelinks neuer Termine lassen sich auch direkt über `?termin=<ID>` öffnen.
+
+Tests: `node --test tests/calendar-live.test.mjs tests/suite-events.test.mjs tests/calendar-sources.test.mjs`.
+
 ## Stadionhefte
 
 Unter `/media/stadionheft` stehen die hochgeladenen Ausgaben mit Titelbild. Das Titelbild öffnet das Original-PDF in einem neuen Tab; „Im Heft blättern“ führt zur eigenen Leseansicht mit Seitenwahl, Zoom und Vollbild (in unterstützten Browsern). Die noch nicht freigegebene externe digitale Ausgabe wird nicht verlinkt.

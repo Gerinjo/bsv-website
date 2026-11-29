@@ -47,12 +47,12 @@ const { sources, total } = Astro.props;
 
   if (filter) {
     const buttons = [...filter.querySelectorAll<HTMLButtonElement>('[data-calendar-filter-button]')];
-    const events = [...document.querySelectorAll<HTMLElement>('[data-calendar-event]')];
-    const monthGroups = [...document.querySelectorAll<HTMLElement>('[data-calendar-month]')];
     const status = filter.querySelector<HTMLElement>('[data-calendar-filter-status]');
     const empty = document.querySelector<HTMLElement>('[data-calendar-filter-empty]');
 
     const applyFilter = (sourceId: string, label: string, updateUrl = false) => {
+      const events = [...document.querySelectorAll<HTMLElement>('[data-calendar-event]')];
+      const monthGroups = [...document.querySelectorAll<HTMLElement>('[data-calendar-month]')];
       buttons.forEach((button) => {
         const active = sourceId === 'jugend'
           ? matchesCalendarFilter(button.dataset.calendarFilterButton ?? '', sourceId)
@@ -75,7 +75,7 @@ const { sources, total } = Astro.props;
 
       const visibleCount = events.filter((event) => !event.hidden).length;
       if (status) status.textContent = `${label} · ${visibleCount} ${visibleCount === 1 ? 'Termin' : 'Termine'}`;
-      if (empty) empty.hidden = visibleCount > 0;
+      if (empty) empty.hidden = visibleCount > 0 || events.length === 0;
 
       if (updateUrl) {
         const url = new URL(window.location.href);
@@ -95,16 +95,22 @@ const { sources, total } = Astro.props;
       ));
     });
 
-    const requestedFilter = new URLSearchParams(window.location.search).get('kalender');
-    const requestedButton = buttons.find((button) => button.dataset.calendarFilterValue === requestedFilter);
-    if (requestedFilter === 'jugend') {
-      applyFilter('jugend', 'Jugendevents und Spieltage');
-    } else if (requestedButton) {
-      applyFilter(
-        requestedButton.dataset.calendarFilterButton ?? 'all',
-        requestedButton.dataset.calendarFilterLabel ?? requestedButton.textContent?.trim() ?? 'Alle Kalender',
-      );
-    }
+    const applyRequestedFilter = () => {
+      const requestedFilter = new URLSearchParams(window.location.search).get('kalender');
+      const requestedButton = buttons.find((button) => button.dataset.calendarFilterValue === requestedFilter);
+      if (requestedFilter === 'jugend') {
+        applyFilter('jugend', 'Jugendevents und Spieltage');
+      } else if (requestedButton) {
+        applyFilter(
+          requestedButton.dataset.calendarFilterButton ?? 'all',
+          requestedButton.dataset.calendarFilterLabel ?? requestedButton.textContent?.trim() ?? 'Alle Kalender',
+        );
+      } else {
+        applyFilter('all', 'Alle Kalender');
+      }
+    };
+    applyRequestedFilter();
+    document.addEventListener('bsv:calendar-updated', applyRequestedFilter);
   }
 </script>
 

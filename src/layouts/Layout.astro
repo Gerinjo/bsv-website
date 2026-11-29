@@ -53,6 +53,10 @@ const friendlyMatchTeamPaths = [
 	</head>
 	<body>
 		<slot />
+		<script>
+			import { startLiveClubCalendar } from '../utils/calendar-live.mjs';
+			startLiveClubCalendar();
+		</script>
 		<GastroMegaEnhancer />
 		<SponsoringMegaEnhancer />
 		<ErlebnisMegaEnhancer />
