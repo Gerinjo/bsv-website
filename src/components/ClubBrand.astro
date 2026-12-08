@@ -10,6 +10,8 @@ const css=Object.entries(clubBrandVariables(brand.color_scheme)).map(([key,value
  import {CLUB_BRAND_URL,CLUB_BRAND_PUBLIC_KEY,clubBrandSettings,clubBrandVariables} from '../utils/club-brand.mjs';
  import {brandThemeArtwork} from '../utils/brand-themes.mjs';
  import {withBase} from '../utils/paths';
+ // Older builds stored the football fallback when the selected theme was winter.
+ const brandStorageKey = 'bsv-public-brand-v3';
  const apply=(value:unknown)=>{
   const brand=clubBrandSettings(value),colors=brand.color_scheme;
   for(const [key,color] of Object.entries(clubBrandVariables(colors)))document.documentElement.style.setProperty(key,color);
@@ -20,9 +22,9 @@ const css=Object.entries(clubBrandVariables(brand.color_scheme)).map(([key,value
   if(football)football.hidden=brand.theme_key!=='football';
   if(seasonal){seasonal.dataset.theme=brand.theme_key;const title=seasonal.querySelector<HTMLElement>('[data-bsv-girls-title]');if(title)title.hidden=brand.theme_key!=='girls_day';seasonal.hidden=brand.theme_key==='football';const art=seasonal.querySelector<HTMLImageElement>('[data-bsv-theme-art]');if(art&&brand.theme_key!=='football'){const artwork=brandThemeArtwork(brand.theme_key),src=withBase(artwork.src);if(art.getAttribute('src')!==src)art.src=src;art.alt=artwork.alt;art.width=artwork.width;art.height=artwork.height;}}
   document.dispatchEvent(new CustomEvent('bsv:themechange',{detail:{theme:brand.theme_key}}));
-  try{localStorage.setItem('bsv-public-brand-v2',JSON.stringify(brand));}catch{}
+  try{localStorage.setItem(brandStorageKey,JSON.stringify(brand));}catch{}
  };
- try{const stored=localStorage.getItem('bsv-public-brand-v2');if(stored)apply(JSON.parse(stored));}catch{}
+ try{const stored=localStorage.getItem(brandStorageKey);if(stored)apply(JSON.parse(stored));}catch{}
  fetch(CLUB_BRAND_URL,{headers:{apikey:CLUB_BRAND_PUBLIC_KEY},cache:'no-store',signal:AbortSignal.timeout(4000)})
   .then(async response=>{if(response.ok)apply((await response.json())[0]);}).catch(()=>{});
 </script>

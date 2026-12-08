@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {access} from 'node:fs/promises';
 import {clubBrandColors,clubBrandVariables,clubBrandSettings,clubBrandRibbon,CLUB_BRAND_DEFAULT,CLUB_BRAND_PRIDE} from '../src/utils/club-brand.mjs';
+import {brandThemeArtwork} from '../src/utils/brand-themes.mjs';
 test('public brand accepts only the seven color fields',()=>{
  assert.equal(clubBrandColors({...CLUB_BRAND_DEFAULT,panel:'red;display:none'}),null);
  assert.equal(clubBrandColors({panel:'#abcdef'}),null);
@@ -23,8 +25,13 @@ test('the CSD color proposal displays six rainbow colors and removes the ribbon 
  assert.deepEqual(clubBrandRibbon({...CLUB_BRAND_PRIDE,panel:'url(evil)'}),[]);
 });
 
-test('public design accepts only known seasonal themes and valid colors',()=>{
- for(const theme of ['football','christmas','easter','summer','girls_day'])assert.equal(clubBrandSettings({theme_key:theme,color_scheme:CLUB_BRAND_DEFAULT}).theme_key,theme);
+test('public design accepts only known seasonal themes and valid colors',async()=>{
+ for(const theme of ['football','winter','christmas','easter','summer','girls_day']) {
+  const brand = clubBrandSettings({theme_key:theme, color_scheme:CLUB_BRAND_DEFAULT});
+  assert.equal(brand.theme_key,theme);
+  const artwork = brandThemeArtwork(brand.theme_key);
+  await access(new URL(`../public${artwork.src}`,import.meta.url));
+ }
  assert.equal(clubBrandSettings({theme_key:'<script>',color_scheme:CLUB_BRAND_DEFAULT}).theme_key,'football');
  assert.deepEqual(clubBrandSettings(null),{theme_key:'football',color_scheme:CLUB_BRAND_DEFAULT});
 });
