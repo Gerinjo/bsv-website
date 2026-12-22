@@ -1,16 +1,26 @@
-<dialog id="youth-commitment-dialog" aria-labelledby="youth-commitment-title">
+<dialog id="youth-commitment-dialog" aria-labelledby="youth-commitment-title" aria-describedby="youth-commitment-notice">
   <form method="dialog">
-    <div class="content">
+    <div class="notice">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <path d="M17.4 5.5a3 3 0 0 1 5.2 0l15 26a3 3 0 0 1-2.6 4.5H5a3 3 0 0 1-2.6-4.5z" fill="#ffdf53" stroke="currentColor" stroke-width="2.5" />
+        <path d="M20 14v9" stroke="currentColor" stroke-linecap="round" stroke-width="4" />
+        <circle cx="20" cy="29" r="2.2" fill="currentColor" />
+      </svg>
+      <div>
+        <p class="eyebrow">Fußball Jugend</p>
+        <p id="youth-commitment-notice">Bitte aufmerksam lesen!</p>
+      </div>
       <button class="close" type="submit" value="cancel" data-youth-cancel aria-label="Zurück zum Antrag">×</button>
-      <p class="eyebrow">Fußball Jugend</p>
+    </div>
+    <div class="content">
       <h2 id="youth-commitment-title" tabindex="-1" autofocus>Willkommen beim BSV Nordstern!</h2>
       <p>Wir freuen uns über jedes neue Mitglied! Damit sich alle im Team aufeinander verlassen können, zählen wir auf euch als Familie.</p>
 
-      <h3>Regelmäßig trainieren und spielen</h3>
-      <p>Der BSV stellt für jede Mannschaft ein Trainerteam. Damit es planen kann, erwarten wir, dass jedes Kind regelmäßig zum Training und zu den Spielen kommt. In mehreren Mannschaften gibt es Wartelisten. Ein selten genutzter Kaderplatz fehlt einem Kind, das gerne regelmäßig mitspielen würde.</p>
+      <h3 class="expectation">Regelmäßig trainieren und spielen</h3>
+      <p>Der BSV stellt für jede Mannschaft ein Trainerteam. Damit es planen kann, erwarten wir, dass jedes Kind <strong>regelmäßig zum Training und zu den Spielen</strong> kommt. In mehreren Mannschaften gibt es Wartelisten. Ein selten genutzter Kaderplatz fehlt einem Kind, das gerne regelmäßig mitspielen würde.</p>
 
-      <h3>Heimspieltage gemeinsam gestalten</h3>
-      <p>Bei Heimspieltagen in der Halle und auf dem BSV-Sportplatz zählen wir auf die Mithilfe jedes Elternteils. Helft bei der Planung, übernehmt eine Schicht im Verkauf, spendet einen Kuchen oder packt beim Auf- und Abbau mit an. Melden sich zu wenige Freiwillige, kann die Jugendleitung Eltern direkt einteilen.</p>
+      <h3 class="expectation">Als Eltern bei Heimspieltagen mithelfen</h3>
+      <p>Bei Heimspieltagen in der Halle und auf dem BSV-Sportplatz zählen wir auf die <strong>Mithilfe jedes Elternteils</strong>. Helft bei der Planung, übernehmt eine Schicht im Verkauf, spendet einen Kuchen oder packt beim Auf- und Abbau mit an. Melden sich zu wenige Freiwillige, kann die Jugendleitung Eltern direkt einteilen.</p>
 
       <h3>Wenn es mal schwierig wird</h3>
       <p>Wenn etwas dazwischenkommt, sprecht uns bitte frühzeitig an. Gemeinsam suchen wir eine Lösung. Lehnen Kinder die Teilnahme oder Eltern die Mithilfe wiederholt ab, kann die Jugendleitung nach einem klärenden Gespräch den Kaderplatz an ein anderes Kind vergeben.</p>
@@ -48,20 +58,45 @@
     --inset: clamp(18px, 4vw, 32px);
   }
   dialog::backdrop { background: rgb(3 25 16 / 72%); backdrop-filter: blur(4px); }
-  .content { position: relative; padding: 26px var(--inset) 22px; }
+  .notice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: clamp(8px, 2vw, 14px);
+    padding: 13px 12px 13px var(--inset);
+    background: #fff8da;
+    color: #145633;
+  }
+  #youth-commitment-notice { font-size: clamp(1rem, 3vw, 1.18rem); font-weight: 850; line-height: 1.25; text-wrap: balance; }
+  .content { padding: 20px var(--inset) 22px; }
   p { margin: 0; font-size: .94rem; line-height: 1.55; }
   .eyebrow { color: var(--bsv-green, #164f32); font-size: .73rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
-  h2 { margin: 10px 0 12px; color: var(--bsv-green-dark, #092f20); font-family: Georgia, serif; font-size: clamp(1.65rem, 5vw, 2.1rem); line-height: 1.1; letter-spacing: -.025em; }
+  h2 { margin: 0 0 12px; color: var(--bsv-green-dark, #092f20); font-family: Georgia, serif; font-size: clamp(1.65rem, 5vw, 2.1rem); line-height: 1.1; letter-spacing: -.025em; }
   h3 { margin: 20px 0 5px; font-size: 1.05rem; line-height: 1.3; color: var(--bsv-green, #164f32); }
+  .expectation { display: flex; align-items: center; gap: 9px; }
+  .expectation::before {
+    content: '✓' / '';
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    background: #dff2d8;
+    color: #145633;
+    font-weight: 900;
+  }
+  .content strong { color: #145633; font-weight: 800; }
   .confirmation { padding: 18px var(--inset) 22px; background: #eff5ec; }
   .confirmation p { color: var(--bsv-green-dark, #092f20); font-size: .88rem; font-weight: 650; }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; }
   button { min-height: 44px; padding: 10px 16px; border: 0; border-radius: 5px; background: white; color: var(--bsv-green, #164f32); font: inherit; font-size: .86rem; font-weight: 800; cursor: pointer; }
-  .close { position: absolute; top: 10px; right: 10px; width: 44px; padding: 0; border-radius: 50%; background: #eff5ec; font-size: 1.75rem; line-height: 1; font-weight: 400; }
+  .close { width: 44px; padding: 0; border-radius: 50%; background: white; font-size: 1.75rem; line-height: 1; font-weight: 400; }
   [data-youth-confirm] { background: var(--bsv-green, #164f32); color: var(--bsv-on-dark, white); }
   button:hover { background: var(--bsv-yellow, #f4d638); color: var(--bsv-on-accent, #10251a); }
   button:focus-visible { outline: 3px solid var(--bsv-green, #164f32); outline-offset: 3px; }
   @media (max-width: 560px) {
+    .notice svg { width: 34px; height: 34px; }
     .actions button { width: 100%; }
   }
 </style>
