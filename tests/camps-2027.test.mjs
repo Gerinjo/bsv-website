@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { goalkeeperCamp, jakoCamp } from '../src/data/camps.ts';
+import { keeperSchedules } from '../src/data/torwarttageSchedule.ts';
 import { campOptions, campRates, makeCampRequest } from '../src/utils/torwarttage.ts';
 import { upcomingYouthEvents } from '../src/utils/upcoming-youth-events.ts';
 
@@ -13,10 +14,23 @@ test('both Easter camps remain visible on their shared start date and retire sep
   assert.deepEqual(lineup('2027-03-30T12:00Z'), ['torwartcamp', 'jako-fussballcamp']);
   assert.deepEqual(lineup('2027-03-31T22:00Z'), ['jako-fussballcamp']);
   assert.deepEqual(lineup('2027-04-02T22:00Z'), []);
-  assert.equal(goalkeeperCamp.hours, jakoCamp.hours);
+  assert.equal(jakoCamp.hours, '9 bis 16 Uhr');
+  assert.equal(goalkeeperCamp.hours, '09:30 bis 17:00 Uhr');
   assert.match(jakoCamp.registration, /^https:\/\/team\.jako\.com\/de-de\/team\/fussballcamp_bsv_nordstern_radolfzell\/extended_coupon_order\/$/);
   assert.match(source('data/homeTournaments.ts'), /href: jakoCamp.href/);
   assert.match(source('pages/erlebnis/jako-fussballcamp.astro'), /href=\{camp.registration\}/);
+});
+
+test('BASIC and TOP follow their separate morning sessions and the shared family finale', () => {
+  const afternoon = ['12:30', '13:30', '14:30', '15:15', '16:30', '17:00'];
+  assert.deepEqual(keeperSchedules.basic.map(row => row.time), ['09:30', '09:45', ...afternoon]);
+  assert.deepEqual(keeperSchedules.top.map(row => row.time), ['09:30', '10:00', '10:30', ...afternoon]);
+  for (const [key, schedule] of Object.entries(keeperSchedules)) {
+    assert.match(schedule.at(-2).detail, /Eltern.*Anfeuern/);
+    assert.match(schedule.at(-1).title, /Siegerehrung und Verabschiedung/);
+    const pdf = readFileSync(new URL(`../public/dokumente/torwarttage-2027-${key}.pdf`, import.meta.url));
+    assert.equal(pdf.toString('ascii', 0, 5), '%PDF-');
+  }
 });
 
 test('both menus use the same year-labelled events and the archived URL redirects', () => {

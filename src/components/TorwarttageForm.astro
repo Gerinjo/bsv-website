@@ -1,4 +1,5 @@
 ---
+import { goalkeeperCamp } from '../data/camps';
 import { withBase } from '../utils/paths';
 import { campOptions, campRates, earlyRates, regularRates } from '../utils/torwarttage';
 
@@ -13,7 +14,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   <p>Bitte meldet jedes Kind einzeln an. Die Angaben mit * sind erforderlich.</p>
   <fieldset>
     <legend>Wann möchtet ihr dabei sein? *</legend>
-    <p class="capacity" aria-live="polite"><strong>Maximal 10 Kinder pro Tag.</strong> <span data-availability></span></p>
+    <p class="capacity" aria-live="polite"><strong>Maximal 10 Kinder pro Tag.</strong> Jeweils von {goalkeeperCamp.hours}. <span data-availability></span></p>
     <p class="early-banner" data-early-only hidden={!early}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
