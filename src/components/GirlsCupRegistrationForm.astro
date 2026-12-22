@@ -20,7 +20,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   </fieldset>
   <fieldset class="day-options" data-registration-fields aria-describedby="girls-days-hint">
     <legend>Eure Turniertage und Teams *</legend>
-    <p id="girls-days-hint" class="field-hint full">Ihr könnt einen oder beide Tage auswählen. Tragt für jeden ausgewählten Tag die Teamanzahl je Altersklasse ein. Nicht benötigte Altersklassen bleiben bei 0.</p>
+    <p id="girls-days-hint" class="field-hint full">Wählt den Turniertag und tragt die Teamanzahl nur für Altersklassen mit freien Wartelistenplätzen ein. Bei allen anderen bleibt die Anzahl auf 0.</p>
     {event.days.map((day) => (
       <div class="day-option full">
         <label class="day-choice"><input name="days" type="checkbox" value={day.isoDate} aria-controls={`girls-teams-${day.isoDate}`} /><span><strong>{day.weekday}, {day.date}</strong><small>{day.divisions.join(' & ')}</small></span></label>
@@ -35,7 +35,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
     <p class="field-hint full">Bitte keine Namen oder Geburtsdaten der Kinder eintragen.</p>
   </fieldset>
   <fieldset class="finish" data-registration-fields>
-    <legend>Anmeldung abschicken</legend>
+    <legend>Wartelistenanfrage abschicken</legend>
     <label class="checkbox"><input name="registrationAccepted" type="checkbox" required /><span>Ich melde unsere Teams als Trainerin oder Trainer an und akzeptiere die Startgebühren: {GIRLS_CUP_FEE_LABEL}. {GIRLS_CUP_CAPACITY_NOTICE} Freie Turnierplätze werden direkt bestätigt, weitere Teams kommen auf die Warteliste. Die genauen Startzeiten folgen später. Für Wartelistenteams ist vorerst keine Startgebühr fällig. Die Startgebühr kann bar vor Ort oder per Überweisung an die Jugendkasse bezahlt werden. *</span></label>
     <label class="checkbox"><input name="privacyAccepted" type="checkbox" required /><span>Ich bin mit der Veröffentlichung unseres Vereinsnamens und unserer Mannschaften in der Teilnehmerliste sowie mit der Verarbeitung meiner Angaben zur Organisation des Turniers und zur Kontaktaufnahme einverstanden. Die <a href={withBase('/datenschutz#veranstaltungsanmeldungen')}>Datenschutzhinweise</a> habe ich gelesen. *</span></label>
     <div class="honeypot" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off" /></label></div>
@@ -43,7 +43,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
       <label><span data-captcha-label>Spamschutz wird geladen …</span><input name="captchaAnswer" type="text" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" autocomplete="off" required /></label>
       <button type="button" class="reload" data-captcha-reload>Neue Aufgabe</button>
     </div>
-    <button class="submit" type="submit" disabled><span data-submit-label>Teams anmelden</span><span aria-hidden="true">↗</span></button>
+    <button class="submit" type="submit" disabled><span data-submit-label>Auf die Warteliste setzen</span><span aria-hidden="true">↗</span></button>
   </fieldset>
   <p class="form-status" data-registration-status role="status" aria-live="polite" tabindex="-1"></p>
   <p class="contact-help" data-contact-help hidden>Für Rückfragen: <a href={withBase('/kontakt?thema=person-jerome-ernsberger')}>Kontakt zur Organisation</a>.</p>

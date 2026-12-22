@@ -36,11 +36,11 @@ export const erlebnisCooperations: ErlebnisCooperation[] = [
     logoSrc: bambiniLogoWeb.src, logoAlt: 'Eventlogo Weihnachtlicher Bambini-Spieltag · BSV Nordstern', logoBackground: '#0e3929', date: '12.12.2026',
   },
   {
-    id: girlsCup.id, partner: girlsCup.title, title: 'Zwei Turniertage. Vier Altersklassen. Ein Wochenende Hallenfußball.', menuTitle: girlsCup.title, category: 'Juniorinnen · Futsalturnier',
+    id: girlsCup.id, partner: girlsCup.title, title: 'Ausgebucht · Alle Startplätze der E-, D-, C- und B-Juniorinnen sind vergeben.', menuTitle: girlsCup.title, category: 'Juniorinnen · Futsalturnier · Ausgebucht',
     support: girlsCup.supporter,
     summary: `Hallenfußball in der ${girlsCup.venue}: E- und D-Juniorinnen am 20.02.2027, C- und B-Juniorinnen am 21.02.2027.`,
     facts: [...girlsCup.days.map((day) => `${day.date}: ${day.divisions.join(' & ')}`), `${girlsCup.venue} · ${girlsCup.address}`, girlsCup.fee],
-    actionLabel: 'Teams anmelden', actionHref: girlsCup.href, external: false, accent: '#e4bf6a', symbol: '⚽',
+    actionLabel: 'Turnierinfos & Mannschaften', actionHref: girlsCup.href, external: false, accent: '#e4bf6a', symbol: '⚽',
     logoSrc: girlsCup.artwork, logoAlt: girlsCup.title, logoBackground: '#0e3929', date: girlsCup.date,
   },
   {

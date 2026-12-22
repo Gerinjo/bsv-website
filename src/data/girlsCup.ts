@@ -16,6 +16,7 @@ export const girlsCup = {
   supporter,
   supportedTitle: `${GIRLS_CUP_EVENT.title} ${supporter.credit}`,
   id: 'bodensee-indoor-girls-cup',
+  soldOut: true,
   href: '/erlebnis/bodensee-indoor-girls-cup',
   fee: GIRLS_CUP_FEE_LABEL,
   artwork: '/images/events/bodensee-indoor-girls-cup-2027-motiv.jpg',

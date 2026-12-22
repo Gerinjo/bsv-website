@@ -1,76 +1,112 @@
-import type { ImageMetadata } from 'astro';
-import bambiniLogo from '../assets/events/weihnachts-bambini-logo.png';
-import { BAMBINI_EVENT } from '../../supabase/functions/_shared/bambini-event.mjs';
 import { URMEL_EVENT } from '../../supabase/functions/_shared/urmel-event.mjs';
 import { girlsCup } from './girlsCup';
-import { bambiniGallery } from './bambiniImages';
 import { urmelGallery } from './urmelImages';
 import type { EventGallery } from './eventGallery';
 
 export interface HomeTournament {
   id: string;
+  eventId: string;
   name: string;
+  shortName: string;
   category: string;
-  date: string;
   isoDate: string;
+  endDate?: string;
   heading: string;
   emphasis: string;
   intro: string;
-  logo: { src: ImageMetadata | string; alt: string; whiteBackground?: boolean };
+  logo: { src: string; alt: string; whiteBackground?: boolean };
   gallery?: EventGallery;
-  photo?: { src: string; alt: string; caption: string; width: number; height: number; fit?: 'contain' };
+  photo?: { src: string; alt: string; caption: string; width: number; height: number; fit?: 'contain' | 'players' | 'hall' };
   facts: { label: string; value: string; wide?: boolean }[];
   href: string;
   actionLabel: string;
   signup?: boolean;
+  soldOut?: boolean;
 }
 
-// Add further tournaments here to keep the homepage in one shared event block.
-const tournaments: HomeTournament[] = [
+const crest = { src: '/images/verein/wappen/bsv-nordstern.png', alt: 'BSV Nordstern Radolfzell' };
+const sportplatz = { label: 'Spielort', value: 'BSV-Sportgelände · Schlesierstraße 43, Radolfzell', wide: true };
+
+export const homeTournaments: HomeTournament[] = [
   {
-    id: 'bambini-spieltag', name: BAMBINI_EVENT.title, category: 'Bambini · Hallenfußball',
-    date: BAMBINI_EVENT.date, isoDate: BAMBINI_EVENT.isoDate,
-    heading: 'Kleine Kicker.', emphasis: 'Große Weihnachtsfreude.',
-    intro: 'Hallenfußball, eine Überraschung für jedes Kind und vielleicht sogar Besuch vom Nikolaus. Seid mit eurer Bambini-Mannschaft dabei!',
-    logo: { src: bambiniLogo, alt: 'Weihnachtlicher Bambini-Spieltag · BSV Nordstern' },
-    gallery: bambiniGallery,
+    id: girlsCup.id, eventId: '1e6c599f-4087-4987-91c3-3fd4073d9585',
+    name: girlsCup.title, shortName: 'Girls Cup', category: 'Juniorinnen · Futsal',
+    isoDate: girlsCup.days[0].isoDate, endDate: girlsCup.days[1].isoDate,
+    heading: 'Bodensee', emphasis: 'Indoor Girls Cup 2027',
+    intro: 'Am Samstag spielen die E- und D-Juniorinnen, am Sonntag die C- und B-Juniorinnen. Kommt zum Anfeuern in die Unterseesporthalle!',
+    logo: crest, soldOut: girlsCup.soldOut,
+    photo: { src: girlsCup.artwork, alt: 'Turniermotiv des Bodensee Indoor Girls Cup 2027', caption: girlsCup.supporter.credit, width: 1200, height: 800, fit: 'contain' },
     facts: [
-      { label: 'Spielort', value: `${BAMBINI_EVENT.venue} · ${BAMBINI_EVENT.address}`, wide: true },
-      { label: 'Startzeiten', value: `${BAMBINI_EVENT.timeSlots.join(' · ')} Uhr` },
-      { label: 'Startgebühr', value: BAMBINI_EVENT.fee },
-      { label: 'Teilnehmerfeld', value: `${BAMBINI_EVENT.capacity} Mannschaften, danach Warteliste` },
-    ],
-    href: '/erlebnis/weihnachts-bambini-spieltag', actionLabel: 'Mannschaft anmelden', signup: true,
-  },
-  {
-    id: girlsCup.id, name: girlsCup.title, category: 'Juniorinnen · Futsal', date: girlsCup.date, isoDate: girlsCup.days[0].isoDate,
-    heading: 'Bodensee.', emphasis: 'Indoor Girls Cup 2027.',
-    intro: 'Zwei Tage Hallenfußball für E-, D-, C- und B-Juniorinnen. Gemeinsam spielen, als Team zusammenhalten und Fußballfreude erleben.',
-    logo: { src: '/images/verein/wappen/bsv-nordstern.png', alt: 'BSV Nordstern Radolfzell' },
-    photo: { src: girlsCup.artwork, alt: 'Turniermotiv Bodensee Indoor Girls Cup 2027 mit Mädchen beim Hallenfußball', caption: 'Vier Altersklassen · Ein Wochenende Hallenfußball', width: 1200, height: 800, fit: 'contain' },
-    facts: [
-      ...girlsCup.days.map((day) => ({ label: day.date, value: day.divisions.join(' & ') })),
+      ...girlsCup.days.map(day => ({ label: day.weekday, value: day.divisions.join(' & ') })),
       { label: 'Spielort', value: `${girlsCup.venue} · ${girlsCup.address}`, wide: true },
-      { label: 'Startgebühr', value: girlsCup.fee, wide: true },
-      { label: 'Startzeiten', value: 'Werden bekanntgegeben' },
     ],
-    href: girlsCup.href, actionLabel: 'Teams anmelden', signup: true,
+    href: girlsCup.href, actionLabel: 'Turnierinfos & Mannschaften',
   },
   {
-    id: 'urmel-cup', name: URMEL_EVENT.title, category: 'Bambini · Benefizturnier',
-    date: URMEL_EVENT.date, isoDate: URMEL_EVENT.isoDate,
-    heading: `${URMEL_EVENT.name}.`, emphasis: `${URMEL_EVENT.motto}.`,
-    intro: 'Unser Bambini-Benefizturnier geht in die nächste Runde. Die gesamten Turniergebühren und die Einnahmen der Tombola gehen an die Urmel Kinder-Krebshilfe e.V.',
+    id: 'jako-fussballcamp', eventId: 'fe431aeb-4d77-455b-af54-e47a11e58911',
+    name: 'JAKO Fußballcamp 2027', shortName: 'JAKO-Camp', category: 'Osterferien · Fußballcamp',
+    isoDate: '2027-03-30', endDate: '2027-04-02',
+    heading: 'JAKO Fußballcamp', emphasis: 'in den Osterferien',
+    intro: 'Vier Tage Fußball mit JAKO und Teamsport Bodensee. Zum Start bekommt ihr ein Trikot mit eurem Namen, Hose, Stutzen, Trainingsball und Trinkflasche.',
+    logo: { src: '/images/shop/jako-logo.jpg', alt: 'JAKO', whiteBackground: true },
+    photo: { src: 'https://maejihwjzxkmthjavgnx.supabase.co/storage/v1/object/public/club-event-public/fe431aeb-4d77-455b-af54-e47a11e58911/1e5da43d-f076-48ab-9c8d-6431155b03b7.jpeg', alt: 'Drei Kinder in blauen Trikots beim JAKO Fußballcamp', caption: 'JAKO Fußballcamp beim BSV Nordstern', width: 1920, height: 345, fit: 'players' },
+    facts: [
+      { label: 'Training', value: 'Täglich 9–16 Uhr' },
+      { label: 'Preis', value: '209 € · 219 € mit Rücktrittsversicherung' },
+      sportplatz,
+    ],
+    href: 'https://team.jako.com/de-de/team/fussballcamp_bsv_nordstern_radolfzell/extended_coupon_order/', actionLabel: 'Bei JAKO anmelden',
+  },
+  {
+    id: 'urmel-cup', eventId: '3f828b10-26d5-4e05-b164-255feedfe66d',
+    name: URMEL_EVENT.title, shortName: 'Urmel Cup', category: 'Bambini · Benefizturnier',
+    isoDate: URMEL_EVENT.isoDate,
+    heading: URMEL_EVENT.name, emphasis: URMEL_EVENT.motto,
+    intro: URMEL_EVENT.charityNote,
     logo: { src: '/images/events/urmel/urmel-kinder-krebshilfe.webp', alt: 'Urmel Kinder-Krebshilfe e.V.', whiteBackground: true },
     gallery: urmelGallery,
     facts: [
-      { label: 'Spielort', value: URMEL_EVENT.venue, wide: true },
+      sportplatz,
       { label: 'Startzeiten', value: `${URMEL_EVENT.timeSlots.join(' · ')} Uhr` },
       { label: 'Startgebühr', value: `${URMEL_EVENT.fee} pro Team` },
     ],
     href: '/erlebnis/urmel-bambini-spieltag', actionLabel: 'Mannschaft anmelden', signup: true,
   },
+  {
+    id: 'zeller-grundschulturnier', eventId: 'd172d480-4e74-4f51-b5c6-ddeff01565c2',
+    name: 'Zeller Grundschulturnier 2027', shortName: 'Grundschulturnier', category: 'Grundschulen · Fußball',
+    isoDate: '2027-07-03',
+    heading: 'Zeller', emphasis: 'Grundschulturnier',
+    intro: 'Radolfzells Grundschulen und die Schulen der Ortsteile treten auf unserem Sportplatz an. Auch Kinder, die noch nie im Verein gespielt haben, können mit ihrer Schule dabei sein.',
+    logo: crest,
+    photo: { src: '/images/events/grundschulturnier/2026/gst-2026-024.webp', alt: 'Ein Kind schießt beim Zeller Grundschulturnier aufs Tor', caption: 'Zeller Grundschulturnier 2026', width: 1200, height: 800 },
+    facts: [sportplatz, { label: 'Mit Unterstützung der', value: 'Bürgerstiftung Radolfzell', wide: true }],
+    href: '/erlebnis/buergerstiftung-grundschulturnier', actionLabel: 'Zum Grundschulturnier',
+  },
+  {
+    id: 'skechers-fussballschule', eventId: '8a397b00-52f4-4bcc-82a7-cb89c772e27c',
+    name: 'SKECHERS Fußballschule mit Bernd Voss', shortName: 'SKECHERS-Camp', category: 'Sommerferien · Fußballcamp',
+    isoDate: '2027-07-28', endDate: '2027-08-01',
+    heading: 'SKECHERS', emphasis: 'Fußballschule',
+    intro: 'Zum 20. Mal kommt die Fußballschule mit Bernd Voss nach Radolfzell. Feiert das Jubiläum mit uns und verbringt fünf Ferientage auf dem Fußballplatz.',
+    logo: { src: '/images/partners/skechers-fussballschule-logo-white.svg', alt: 'SKECHERS Fußballschule' },
+    photo: { src: 'https://maejihwjzxkmthjavgnx.supabase.co/storage/v1/object/public/club-event-public/8a397b00-52f4-4bcc-82a7-cb89c772e27c/184a7e4f-e6c6-4bc6-bafd-379885f36201.jpeg', alt: 'Kinder in roten Trikots dribbeln durch einen Parcours', caption: 'SKECHERS Fußballschule mit Bernd Voss', width: 406, height: 230 },
+    facts: [sportplatz, { label: 'Dauer', value: 'Mittwoch bis Sonntag', wide: true }],
+    href: '/erlebnis/skechers-fussballschule', actionLabel: 'Campinfos & Anmeldung',
+  },
+  {
+    id: 'porsche-maedchencamp', eventId: '11b15861-4020-47c7-b57d-7c7d285fc87f',
+    name: 'Porsche Mädchenfußballcamp 2027', shortName: 'Mädchencamp', category: 'Herbstferien · Hallenfußball',
+    isoDate: '2027-11-02', endDate: '2027-11-04',
+    heading: 'Mädchencamp', emphasis: 'mit den Kickers',
+    intro: 'Die Porsche Fußballschule der Stuttgarter Kickers kommt in die Markolfhalle. Trainiert drei Tage mit euren Freundinnen. Ausstattung, Mittagessen und Getränke sind inklusive.',
+    logo: crest,
+    photo: { src: '/images/events/porsche-maedchenfussballcamp/2026/01-am-ball.webp', alt: 'Spielerinnen beim Aufwärmen in der Markolfhalle', caption: 'Mädchencamp 2026 in Markelfingen', width: 1600, height: 1600, fit: 'hall' },
+    facts: [
+      { label: 'Alter', value: 'Mädchen von 6 bis 14 Jahren' },
+      { label: 'Training', value: 'Täglich 10–16 Uhr' },
+      { label: 'Spielort', value: 'Markolfhalle in Markelfingen', wide: true },
+    ],
+    href: '/erlebnis/porsche-maedchenfussballcamp', actionLabel: 'Campinfos & Anmeldung',
+  },
 ];
-
-// ISO dates sort chronologically, including across the turn of the year.
-export const homeTournaments = tournaments.toSorted((a, b) => a.isoDate.localeCompare(b.isoDate));

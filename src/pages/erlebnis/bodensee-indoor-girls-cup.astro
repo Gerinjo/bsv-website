@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
+import GirlsCupBanner from '../../components/GirlsCupBanner.astro';
 import SoldOutRibbon from '../../components/SoldOutRibbon.astro';
 import EventTeamRoster from '../../components/EventTeamRoster.astro';
 import GirlsCupRegistrationForm from '../../components/GirlsCupRegistrationForm.astro';
@@ -10,26 +11,27 @@ import { GIRLS_CUP_CAPACITY_NOTICE } from '../../../supabase/functions/_shared/g
 import { withBase } from '../../utils/paths';
 ---
 
-<Layout title={`${girlsCup.supportedTitle} · 20.02.2027 & 21.02.2027 | BSV Nordstern Radolfzell`} description={`${girlsCup.supportedTitle} in der ${girlsCup.venue}: E- und D-Juniorinnen am 20.02.2027, C- und B-Juniorinnen am 21.02.2027. Startgebühr: ${girlsCup.fee}.`}>
+<Layout title={`${girlsCup.supportedTitle} · 20.02.2027 & 21.02.2027 | BSV Nordstern Radolfzell`} description={`${girlsCup.supportedTitle} am 20. und 21. Februar 2027 in der ${girlsCup.venue}. Alle vier Altersklassen sind ausgebucht. Hier findet ihr die Mannschaften und Wartelisten.`}>
   <Header />
   <main class="girls-cup" style={`--sparkasse-red:${girlsCup.supporter.color}`}>
     <section class="cup-hero" aria-labelledby="cup-title">
       <div class="shell hero-grid">
         <div class="hero-brand">
           <a class="back" href={withBase('/erlebnis')}>← Zu den Events & Erlebnissen</a>
+          {girlsCup.soldOut && <GirlsCupBanner />}
           <p class="eyebrow">Juniorinnen · Futsal · 2027</p>
           <h1 id="cup-title">Bodensee<br /><em>Indoor Girls Cup.</em><span>2027</span><span class="cup-title-support">mit Unterstützung der<span class="visually-hidden"> Sparkasse Hegau Bodensee</span></span></h1>
           <a class="hero-support-logo" href={girlsCup.supporter.website} target="_blank" rel="noopener noreferrer" aria-label={`${girlsCup.supporter.name} – Website öffnen`}>
             <span class="hero-logo-crop"><img src={withBase(girlsCup.supporter.logoSrc)} alt={girlsCup.supporter.logoAlt} width="1200" height="431" loading="eager" decoding="async" /></span>
           </a>
         </div>
-        <p class="intro">Zwei Tage Hallenfußball für unsere Juniorinnen: Am 20.02.2027 und 21.02.2027 bringt der Bodensee Indoor Girls Cup vier Altersklassen auf das Hallenparkett. Gemeinsam spielen, als Team zusammenhalten und die Freude am Fußball teilen.</p>
+        <p class="intro">Am 20. und 21. Februar 2027 spielen die E-, D-, C- und B-Juniorinnen in der Unterseesporthalle Radolfzell. Alle Startplätze sind vergeben. Wir freuen uns auf viele Fans auf der Tribüne!</p>
         <div class="hero-event">
           <figure class="cup-art">
             <img src={withBase(girlsCup.artwork)} alt="Bodensee Indoor Girls Cup 2027 – Mädchen spielen Hallenfußball, Turnier am 20. und 21. Februar 2027" width="1200" height="800" loading="eager" fetchpriority="high" />
             <figcaption><span>{girlsCup.date}</span><strong>Vier Altersklassen.<br /><em>Ein Wochenende Fußballfreude.</em></strong></figcaption>
           </figure>
-          <a class="button" href="#anmeldung">Teams anmelden <span aria-hidden="true">↓</span></a>
+          <a class="button" href="#mannschaften">Teams & Wartelisten <span aria-hidden="true">↓</span></a>
           <p class="hero-note">{girlsCup.venue} · {girlsCup.fee}</p>
         </div>
       </div>
@@ -71,12 +73,12 @@ import { withBase } from '../../utils/paths';
 
     <section class="cup-details" aria-labelledby="details-title">
       <div class="shell details-grid">
-        <div><p class="eyebrow">Gut zu wissen</p><h2 id="details-title">Termine vormerken.<br /><em>Gemeinsam dabei sein.</em></h2><p>Die Anmeldung ist geöffnet. Ihr könnt Teams für einen oder beide Tage anmelden. Die genauen Startzeiten folgen mit dem Spielplan.</p></div>
+        <div><p class="eyebrow">Gut zu wissen</p><h2 id="details-title">Termine vormerken.<br /><em>Gemeinsam dabei sein.</em></h2><p>Alle vier Altersklassen sind ausgebucht. In der Mannschaftsliste seht ihr, für welche Altersklassen noch ein Platz auf der Warteliste frei ist. Die genauen Startzeiten folgen mit dem Spielplan.</p></div>
         <dl>
           <div><dt>Spielort / Halle</dt><dd>{girlsCup.venue}<br />{girlsCup.address}</dd></div>
           <div><dt>Startzeiten</dt><dd>Folgen je Altersklasse</dd></div>
           <div><dt>Startgebühr</dt><dd>{girlsCup.fee}</dd></div>
-          <div><dt>Mannschaftsanmeldung</dt><dd><a href="#anmeldung">Für einen oder beide Tage anmelden</a></dd></div>
+          <div><dt>Wartelisten</dt><dd><a href="#mannschaften">Aktuellen Stand ansehen</a></dd></div>
         </dl>
       </div>
     </section>
@@ -102,7 +104,13 @@ import { withBase } from '../../utils/paths';
 
     <section class="cup-registration" id="anmeldung" aria-labelledby="registration-title">
       <div class="shell registration-grid">
-        <div class="registration-copy"><p class="eyebrow">Ein Verein · Ein oder zwei Tage</p><h2 id="registration-title">Eure Teams.<br /><em>Euer Wochenende.</em></h2><p>Meldet eure Mannschaften gemeinsam an. Wählt Samstag, Sonntag oder beide Tage und gebt die Teamanzahl je Altersklasse an.</p><p><strong>{girlsCup.fee}.</strong> Die Staffelung gilt gemeinsam für die bestätigten Teams dieser Anmeldung, auch über beide Tage. Für Wartelistenteams bitte noch nichts bezahlen. Zwei Teams kosten 70 €, drei Teams 100 €.</p><p>Als Kontaktperson benötigen wir eure Trainerin oder euren Trainer. Nach eurer Anmeldung erhaltet ihr direkt eine E-Mail mit euren bestätigten Turnierplätzen oder Wartelistenplätzen. Die Startzeiten und den Spielplan schicken wir euch rechtzeitig vor dem Turnier zu.</p><a href={withBase('/kontakt?thema=person-jerome-ernsberger')}>Kontakt zu Jérôme Ernsberger →</a></div>
+        <div class="registration-copy">
+          <p class="eyebrow">Alle Startplätze sind vergeben</p>
+          <h2 id="registration-title">Auf die<br /><em>Warteliste.</em></h2>
+          <p>Schaut zuerst in der <a href="#mannschaften">Mannschaftsliste</a> nach, in welchen Altersklassen noch Wartelistenplätze frei sind. Tragt euer Team nur für eine dieser Klassen ein.</p>
+          <p>Für einen Wartelistenplatz zahlt ihr noch keine Startgebühr. Erst bei bestätigter Teilnahme gelten {girlsCup.fee}.</p>
+          <a href={withBase('/kontakt?thema=person-jerome-ernsberger')}>Kontakt zu Jérôme Ernsberger →</a>
+        </div>
         <GirlsCupRegistrationForm />
       </div>
     </section>
@@ -116,6 +124,7 @@ import { withBase } from '../../utils/paths';
 </Layout>
 
 <style>
+  :global(#mannschaften), #anmeldung { scroll-margin-top: 135px; }
   .venue-address { margin: 7px 0 0; font-size: .78rem; line-height: 1.6; color: var(--bsv-context-ink, #536353); }
   .girls-cup { --forest: #0e3929; --gold: var(--bsv-yellow, #e4bf6a); --cream: #faf6ec; background: var(--cream); color: var(--bsv-context-ink, #173d2b); --bsv-context-accent: var(--bsv-accent-on-light, #164f32); --bsv-context-ink: initial; }
   .shell { width: min(1160px, calc(100% - 48px)); margin-inline: auto; }h1, h2, h3, p { margin-top: 0; }h1, h2 { letter-spacing: -.045em; }h1 em, h2 em, figcaption em { font-family: Georgia, serif; font-weight: 400; }

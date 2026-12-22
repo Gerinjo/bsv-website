@@ -1,21 +1,33 @@
 ---
 import HomeTournamentCard from './HomeTournamentCard.astro';
-import { homeTournaments } from '../data/homeTournaments';
+import { homeTournaments as cards } from '../data/homeTournaments';
+import { upcomingYouthEvents } from '../utils/upcoming-youth-events';
+import type { CalendarEvent } from '../utils/calendar';
 import { withBase } from '../utils/paths';
 
+interface Props { calendar?: CalendarEvent[] }
+const homeTournaments = upcomingYouthEvents(cards, Astro.props.calendar);
 ---
 
-<section class="home-tournaments" id="turniere" aria-labelledby="home-tournaments-title" aria-roledescription="Karussell" data-tournament-carousel>
+{homeTournaments.length > 0 && <section class="home-tournaments" id="turniere" aria-labelledby="home-tournaments-title" aria-roledescription="Karussell" data-tournament-carousel>
   <div class="tournament-shell">
     <div class="tournament-head">
-      <div><p class="kicker">Gemeinsam auf dem Platz</p><h2 id="home-tournaments-title">Turniere & Spieltage.</h2></div>
+      <div><p class="kicker">BSV-Jugend · Nächste Termine</p><h2 id="home-tournaments-title">Turniere & Camps.</h2></div>
       <div class="tournament-controls" data-tournament-controls hidden>
         <span class="counter" data-tournament-counter aria-hidden="true">1 / {homeTournaments.length}</span>
-        <button type="button" data-tournament-prev aria-label="Vorheriges Turnier" aria-controls="home-tournament-track"><span aria-hidden="true">←</span></button>
-        <button type="button" data-tournament-next aria-label="Nächstes Turnier" aria-controls="home-tournament-track"><span aria-hidden="true">→</span></button>
+        <button type="button" data-tournament-prev aria-label="Vorheriges Jugendevent" aria-controls="home-tournament-track"><span aria-hidden="true">←</span></button>
+        <button type="button" data-tournament-next aria-label="Nächstes Jugendevent" aria-controls="home-tournament-track"><span aria-hidden="true">→</span></button>
       </div>
     </div>
-    <div class="tournament-track" id="home-tournament-track" data-tournament-track tabindex="0" role="group" aria-label="Turniere durchblättern" aria-describedby="tournament-hint">
+    <div class="tournament-pagination" role="group" aria-label="Jugendevent auswählen" data-tournament-controls hidden>
+      {homeTournaments.map((tournament, index) => (
+        <button type="button" data-tournament-select={index} aria-pressed={index === 0 ? 'true' : 'false'} aria-controls={tournament.id}>
+          <time datetime={tournament.isoDate}>{tournament.shortDate}</time>
+          <span>{tournament.shortName}</span>
+        </button>
+      ))}
+    </div>
+    <div class="tournament-track" id="home-tournament-track" data-tournament-track tabindex="0" role="group" aria-label="Jugendevents durchblättern" aria-describedby="tournament-hint">
       {homeTournaments.map((tournament, index) => (
         <div class="tournament-slide" id={tournament.id} data-tournament-slide data-title={tournament.name} data-date={tournament.isoDate} data-period={tournament.date} role="group" aria-roledescription="Folie" aria-label={`${index + 1} von ${homeTournaments.length}: ${tournament.name}`}>
           <HomeTournamentCard tournament={tournament} />
@@ -24,15 +36,12 @@ import { withBase } from '../utils/paths';
     </div>
     <div class="tournament-footer">
       <time class="tournament-period" data-tournament-period datetime={homeTournaments[0].isoDate}>{homeTournaments[0].date}</time>
-      <div class="tournament-pagination" role="group" aria-label="Turnier auswählen" data-tournament-controls hidden>
-        {homeTournaments.map((tournament, index) => <button type="button" data-tournament-select={index} aria-label={tournament.name} aria-pressed={index === 0 ? 'true' : 'false'} aria-controls={tournament.id}><span aria-hidden="true"></span></button>)}
-      </div>
-      <p id="tournament-hint">Seitlich wischen oder blättern</p>
-      <a href={withBase('/erlebnis')}>Alle Events <span aria-hidden="true">↗</span></a>
+      <p id="tournament-hint" hidden={homeTournaments.length < 2}>Seitlich wischen oder blättern</p>
+      <a href={withBase('/verein/termine')}>Zum Kalender <span aria-hidden="true">↗</span></a>
     </div>
     <span class="sr-only" data-tournament-status role="status" aria-live="polite" aria-atomic="true"></span>
   </div>
-</section>
+</section>}
 
 <script>
   document.querySelectorAll<HTMLElement>('[data-tournament-carousel]').forEach((carousel) => {
@@ -59,7 +68,7 @@ import { withBase } from '../utils/paths';
       counter.textContent = `${active + 1} / ${slides.length}`;
       period.textContent = slides[active].dataset.period!;
       period.dateTime = slides[active].dataset.date!;
-      if (changed && announce) status.textContent = `Turnier ${active + 1} von ${slides.length}: ${slides[active].dataset.title}`;
+      if (changed && announce) status.textContent = `Veranstaltung ${active + 1} von ${slides.length}: ${slides[active].dataset.title}`;
     };
     const show = (index: number, smooth = true) => {
       const next = (index + slides.length) % slides.length;
@@ -114,7 +123,24 @@ import { withBase } from '../utils/paths';
   .tournament-track { position: relative; display: flex; align-items: stretch; gap: 20px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--bsv-ui-muted, #56715b) var(--bsv-soft, #dfdfd1); }
   [data-ready=true] .tournament-track { scrollbar-width: none; }[data-ready=true] .tournament-track::-webkit-scrollbar { display: none; }
   .tournament-slide { position: relative; display: grid; flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-top: 130px; }
-  .tournament-footer { display: flex; align-items: center; gap: 17px; padding-top: 13px; }.tournament-pagination { display: flex; gap: 0; }.tournament-pagination button { display: grid; place-items: center; width: 32px; height: 44px; padding: 0; border: 0; background: none; }.tournament-pagination span { width: 8px; height: 8px; border-radius: 10px; background: var(--bsv-border, #a1b39f); transition: width .18s; }.tournament-pagination button[aria-pressed=true] span { width: 24px; background: var(--bsv-green, #164f32); }
+  .tournament-footer { display: flex; align-items: center; gap: 17px; padding-top: 13px; }
+  .tournament-pagination { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 5px; margin-bottom: 12px; }
+  .tournament-pagination button {
+    display: grid; gap: 5px; align-content: center; padding: 13px 10px; text-align: left;
+    border: 0; border-bottom: 4px solid transparent; background: #fff; color: #153d2a;
+    font-weight: 800; font-size: clamp(.78rem, 1.1vw, .93rem); line-height: 1.25;
+  }
+  .tournament-pagination time { font-size: .78rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tournament-pagination button:hover { border-color: var(--bsv-green, #164f32); }
+  .tournament-pagination button[aria-pressed=true] {
+    background: var(--bsv-green, #164f32); color: var(--bsv-on-dark, #fff); border-color: var(--bsv-yellow, #f4d638);
+  }
+  @media(max-width: 990px) { .tournament-pagination { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+  @media(max-width: 560px) {
+    .tournament-pagination { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .tournament-pagination button { padding: 9px 8px; gap: 3px; }
+    .tournament-pagination time { font-size: .72rem; }
+  }
   .tournament-period { flex-shrink: 0; color: var(--bsv-green, #164f32); font-size: .9rem; font-weight: 850; white-space: nowrap; }
   .tournament-footer p { margin: 0; color: var(--bsv-ui-muted, #526750); font-size: .73rem; }.tournament-footer a { margin-left: auto; color: var(--bsv-green, #164f32); font-size: .78rem; font-weight: 750; text-underline-offset: 4px; white-space: nowrap; }.tournament-footer a span { margin-left: 8px; }
   [hidden] { display: none !important; }button:focus-visible, a:focus-visible, .tournament-track:focus-visible { outline: 3px solid var(--bsv-green, #164f32); outline-offset: 4px; }
@@ -122,5 +148,4 @@ import { withBase } from '../utils/paths';
   @media(max-width: 600px) { .home-tournaments { padding-block: 30px 18px; }.tournament-head { flex-wrap: wrap; align-items: center; gap: 15px; margin-bottom: 17px; }.tournament-controls { margin-left: auto; }.tournament-footer { flex-wrap: wrap; gap: 4px 12px; }.tournament-period { flex: 1 1 100%; }.tournament-footer p { order: 3; flex: 0 0 100%; font-size: .68rem; }.counter { margin-right: 7px; } }
   @media(max-width: 480px) { .tournament-shell { width: calc(100% - 30px); }.kicker { font-size: .57rem; }h2 { font-size: 1.8rem; } }
   @media(min-width: 601px) and (max-width: 800px) { #tournament-hint { display: none; } }
-  @media(prefers-reduced-motion: reduce) { .tournament-pagination span { transition: none; } }
 </style>

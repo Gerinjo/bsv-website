@@ -122,7 +122,6 @@ export const menu: MenuItem[] = [
         { label: 'Save & Play Torwartcamp', href: '/erlebnis/torwartcamp' },
       ]},
       { title: 'Turniere & Aktionstage', links: [
-        { label: 'Weihnachtlicher Bambini-Spieltag', href: '/erlebnis/weihnachts-bambini-spieltag' },
         { label: 'Bodensee Indoor Girls Cup 2027', href: '/erlebnis/bodensee-indoor-girls-cup' },
         { label: URMEL_EVENT.name, href: '/erlebnis/urmel-bambini-spieltag' },
         { label: 'Bürgerstiftung · Grundschulturnier', href: '/erlebnis/buergerstiftung-grundschulturnier' },
