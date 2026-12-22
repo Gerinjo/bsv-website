@@ -1,12 +1,14 @@
 ---
 import { withBase } from '../utils/paths';
-import { campOptions } from '../utils/torwarttage';
+import { campOptions, campRates, earlyRates } from '../utils/torwarttage';
+
+const rates = campRates();
 
 const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   || 'https://avbkhyptztqitlgqnajn.supabase.co/functions/v1/contact-request';
 ---
 
-<form data-keeper-form data-endpoint={endpoint}>
+<form data-keeper-form data-endpoint={endpoint} data-tariff={rates === earlyRates ? 'early' : 'regular'}>
   <p>Bitte meldet jedes Kind einzeln an. Die Angaben mit * sind erforderlich.</p>
   <fieldset>
     <legend>Wann möchtet ihr dabei sein? *</legend>
@@ -14,10 +16,11 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
       <label class="choice">
         <input type="radio" name="days" value={option.key} required />
         <span><strong>{option.name}</strong><small>{option.date} · {option.ages}</small></span>
-        <b>{option.price === null ? 'Preis folgt' : `${option.price} €`}</b>
+        <b data-rate={option.rate}>{rates[option.rate]} €</b>
       </label>
     ))}
-    <p class="note">Ein einzelner Tag ist eine unverbindliche Vormerkung. Erst wenn ihr dem Preis zusagt, wird daraus eine Anmeldung.</p>
+    <p class="note" data-early-note hidden={rates !== earlyRates}>Die Frühbucherpreise gelten für Anmeldungen bis einschließlich 31.12.2026.</p>
+    <p class="note" aria-live="polite" data-rate-change></p>
   </fieldset>
   <fieldset>
     <legend>Kontakt der Eltern</legend>
@@ -59,7 +62,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
 </form>
 
 <script>
-  import { makeCampRequest } from '../utils/torwarttage';
+  import { campRates, earlyRates, makeCampRequest, watchCampRates } from '../utils/torwarttage';
   const form = document.querySelector<HTMLFormElement>('[data-keeper-form]');
   if (form) {
     const endpoint = form.dataset.endpoint!;
@@ -86,22 +89,40 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
         reload.disabled = false;
       }
     };
-    const updateAction = () => {
-      const choice = form.querySelector<HTMLInputElement>('[name=days]:checked')?.value;
-      send.firstChild!.textContent = choice && choice !== 'both'
-        ? 'Unverbindlich vormerken ' : 'Anmeldung an den BSV senden ';
+    const updatePrices = (now = Date.now()) => {
+      const rates = campRates(now);
+      const early = rates === earlyRates;
+      const tariff = early ? 'early' : 'regular';
+      if (form.dataset.tariff === tariff) return;
+
+      form.dataset.tariff = tariff;
+      form.querySelector<HTMLElement>('[data-early-note]')!.hidden = !early;
+      for (const price of form.querySelectorAll<HTMLElement>('[data-rate]')) {
+        price.textContent = `${rates[price.dataset.rate as keyof typeof rates]} €`;
+      }
+      const selected = form.querySelector<HTMLInputElement>('[name=days]:checked');
+      if (selected) {
+        selected.checked = false;
+        form.querySelector<HTMLElement>('[data-rate-change]')!.textContent =
+          'Der Preis hat sich geändert. Bitte prüft die Preise und wählt die Camptage erneut aus.';
+      }
     };
-    form.addEventListener('change', updateAction);
-    updateAction();
+    watchCampRates(() => updatePrices());
+    form.addEventListener('change', () => {
+      if (form.querySelector('[name=days]:checked')) {
+        form.querySelector<HTMLElement>('[data-rate-change]')!.textContent = '';
+      }
+    });
     reload.addEventListener('click', refresh);
     void refresh();
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      const now = Date.now();
+      updatePrices(now);
       if (send.disabled || !token.value || !form.reportValidity()) return;
-      const singleDay = new FormData(form).get('days') !== 'both';
       let payload;
       try {
-        payload = makeCampRequest(new FormData(form));
+        payload = makeCampRequest(new FormData(form), now);
       } catch (error) {
         status.textContent = (error as Error).message;
         status.focus();
@@ -117,9 +138,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
         const result = await response.json();
         if (result.saved || (response.ok && result.ok)) {
           status.textContent = response.ok && result.ok
-            ? singleDay
-              ? 'Danke! Eure unverbindliche Vormerkung ist eingegangen. Der BSV meldet sich bei euch mit dem Einzelpreis.'
-              : 'Danke! Eure Anmeldung ist eingegangen. Stefan Gastaudo und die Jugendleitung melden sich bei euch zur Teilnahme und Zahlung.'
+            ? 'Danke! Eure Anmeldung ist eingegangen. Stefan Gastaudo und die Jugendleitung melden sich bei euch zur Teilnahme und Zahlung.'
             : 'Eure Anmeldung ist gespeichert, aber die Weiterleitung ist fehlgeschlagen. Bitte meldet euch über die Kontaktseite und sendet das Formular nicht erneut ab.';
           form.reset();
           form.querySelectorAll('fieldset').forEach(section => { section.disabled = true; section.hidden = true; });
@@ -152,7 +171,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   .choice, .check { display: flex; gap: 12px; cursor: pointer; }
   .check { align-items: flex-start; font-weight: 500; margin: 10px 0; }
   .choice { padding: 13px 15px; margin-bottom: 6px; align-items: center; border: 1px solid #cfdbd3; }
-  .note { font-size: .86rem; padding-top: 6px; }
+  .note:not(:empty) { font-size: .86rem; padding-top: 6px; }
   .choice:has(:checked) { border-color: #164f32; background: #edf6ed; box-shadow: inset 3px 0 #164f32; }
   .choice b { margin-left: auto; font-size: 1rem; white-space: nowrap; }
   .choice small { display: block; font-size: .82rem; font-weight: 500; }

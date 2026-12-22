@@ -1,11 +1,34 @@
+// Midnight in Radolfzell, independent of the visitor's time zone.
+const regularFrom = Date.parse('2027-01-01T00:00:00+01:00');
+export const earlyRates = { single: 70, both: 100 } as const;
+export const regularRates = { single: 75, both: 109 } as const;
+
+export function campRates(now = Date.now()) {
+  return now < regularFrom ? earlyRates : regularRates;
+}
+
+// The site is statically built. Refresh open tabs and pages restored from browser history.
+export function watchCampRates(update: () => void) {
+  function schedule() {
+    update();
+    const remaining = regularFrom - Date.now();
+    if (remaining > 0) window.setTimeout(schedule, Math.min(remaining, 2_147_483_647));
+  }
+  schedule();
+  window.addEventListener('pageshow', update);
+  window.addEventListener('focus', update);
+  document.addEventListener('visibilitychange', update);
+}
+
 // The age groups are recommendations. The club also offers both days together.
 export const campOptions = [
-  { key: 'basic', name: 'BASIC', date: '30. März', ages: '7 bis 10 Jahre', price: null },
-  { key: 'top', name: 'TOP', date: '31. März', ages: '10 bis 14 Jahre', price: null },
-  { key: 'both', name: 'BASIC + TOP', date: '30. und 31. März', ages: 'Beide Tage', price: 109 },
+  { key: 'basic', name: 'BASIC', date: '30. März', ages: '7 bis 10 Jahre', rate: 'single' },
+  { key: 'top', name: 'TOP', date: '31. März', ages: '10 bis 14 Jahre', rate: 'single' },
+  { key: 'both', name: 'BASIC + TOP', date: '30. und 31. März', ages: 'Beide Tage', rate: 'both' },
 ] as const;
 
-export function makeCampRequest(data: FormData) {
+export function makeCampRequest(data: FormData, now = Date.now()) {
+  const rates = campRates(now);
   const field = (name: string) => String(data.get(name) ?? '').trim().replace(/[\r\n]+/g, ' ');
   const choice = campOptions.find(option => option.key === field('days'));
   if (!choice) throw new Error('Bitte wählt einen oder beide Camptage aus.');
@@ -20,9 +43,9 @@ export function makeCampRequest(data: FormData) {
     website: field('website'), privacyAccepted: true,
     captchaToken: field('captchaToken'), captchaAnswer: field('captchaAnswer'),
     message: [
-      choice.price === null ? 'Unverbindliche Vormerkung · Nordstern Torwarttage 2027' : 'Anmeldung · Nordstern Torwarttage 2027',
+      'Anmeldung · Nordstern Torwarttage 2027',
       `Auswahl: ${choice.name} · ${choice.date} 2027`,
-      choice.price === null ? 'Einzelpreis noch zu bestätigen' : `Teilnahmebeitrag: ${choice.price} €`,
+      `Teilnahmebeitrag: ${rates[choice.rate]} € (${rates === earlyRates ? 'Frühbucherpreis' : 'regulärer Preis'})`,
       `Kind: ${field('childName')} · Jahrgang ${field('birthYear')}`,
       `Trikot: Größe ${field('shirtSize')} · Nummer ${field('shirtNumber')} · Aufdruck ${field('shirtName')}`,
       `Vegetarisches Mittagessen: ${data.has('vegetarian') ? 'Ja' : 'Nein'}`,

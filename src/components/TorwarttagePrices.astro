@@ -1,0 +1,39 @@
+---
+import { campRates, earlyRates, regularRates } from '../utils/torwarttage';
+
+interface Props { compare?: boolean }
+const { compare = false } = Astro.props;
+const early = campRates() === earlyRates;
+---
+
+<div class:list={['prices', { compare }]} data-keeper-prices>
+  <div data-early hidden={!early}>
+    <strong>Frühbucherpreise bis <time datetime="2026-12-31">31.12.2026</time></strong>
+    Ein Tag {earlyRates.single} € · Beide Tage {earlyRates.both} €
+  </div>
+  <div data-regular hidden={!compare && early}>
+    {compare && <strong>Ab <time datetime="2027-01-01">01.01.2027</time></strong>}
+    Ein Tag {regularRates.single} € · Beide Tage {regularRates.both} €
+  </div>
+</div>
+
+<script>
+  import { campRates, earlyRates, watchCampRates } from '../utils/torwarttage';
+  const summaries = document.querySelectorAll('[data-keeper-prices]');
+  if (summaries.length) {
+    watchCampRates(() => {
+      const early = campRates() === earlyRates;
+      for (const summary of summaries) {
+        summary.querySelector<HTMLElement>('[data-early]')!.hidden = !early;
+        summary.querySelector<HTMLElement>('[data-regular]')!.hidden = early && !summary.classList.contains('compare');
+      }
+    });
+  }
+</script>
+
+<style>
+  .prices { line-height: 1.55; font-size: .95rem; font-weight: 650; }
+  .prices:not(.compare) { margin: 0 0 20px; padding-left: 15px; border-left: 3px solid var(--bsv-yellow, #f4d638); }
+  strong { display: block; font-weight: 850; }
+  .compare [data-early]:not([hidden]) { margin-bottom: 12px; }
+</style>

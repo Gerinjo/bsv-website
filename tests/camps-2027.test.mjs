@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { goalkeeperCamp, jakoCamp } from '../src/data/camps.ts';
-import { campOptions, makeCampRequest } from '../src/utils/torwarttage.ts';
+import { campOptions, campRates, makeCampRequest } from '../src/utils/torwarttage.ts';
 import { upcomingYouthEvents } from '../src/utils/upcoming-youth-events.ts';
 
 const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
@@ -39,11 +39,28 @@ function form(days) {
   return data;
 }
 
-test('the BSV form sends one contact request with the selected day or combined price', () => {
+test('the Torwarttage early rate ends at midnight in Radolfzell for all three choices', () => {
+  const cutoff = Date.parse('2026-12-31T23:00:00Z');
+  for (const [now, prices, label] of [
+    [cutoff - 1, [70, 70, 100], 'Frühbucherpreis'],
+    [cutoff, [75, 75, 109], 'regulärer Preis'],
+  ]) {
+    assert.deepEqual(campOptions.map(option => campRates(now)[option.rate]), prices);
+    for (const [i, option] of campOptions.entries()) {
+      const data = form(option.key);
+      data.set('price', '1');
+      const { message } = makeCampRequest(data, now);
+      assert.match(message, /^Anmeldung · Nordstern Torwarttage 2027/);
+      assert.ok(message.includes(`Teilnahmebeitrag: ${prices[i]} € (${label})`));
+      assert.doesNotMatch(message, /Vormerkung|Preis folgt/);
+    }
+  }
+});
+
+test('the BSV form routes each camp choice to the club', () => {
   assert.deepEqual(campOptions.map(item => item.key), ['basic', 'top', 'both']);
   for (const option of campOptions) {
     const data = form(option.key);
-    data.set('price', '1');
     data.set('topic', 'other');
     const request = makeCampRequest(data);
     assert.equal(request.topic, 'torwarttage-2027');
@@ -51,9 +68,6 @@ test('the BSV form sends one contact request with the selected day or combined p
     assert.equal(request.captchaToken, 'test');
     assert.ok(request.message.includes(option.name));
     assert.ok(request.message.includes(option.date));
-    if (option.price === null) assert.match(request.message, /Unverbindliche Vormerkung/);
-    else assert.ok(request.message.includes(option.price + ' €'));
-    assert.equal(request.message.includes('109 €'), option.key === 'both');
   }
   const route = readFileSync(new URL('../supabase/setup/torwarttage-2027.sql', import.meta.url), 'utf8');
   assert.match(route, /torwarttage-2027/);

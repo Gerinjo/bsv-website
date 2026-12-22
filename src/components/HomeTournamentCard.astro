@@ -1,4 +1,6 @@
 ---
+import { goalkeeperCamp } from '../data/camps';
+import TorwarttagePrices from './TorwarttagePrices.astro';
 import GirlsCupBanner from './GirlsCupBanner.astro';
 import EventPhotoGallery from './EventPhotoGallery.astro';
 import type { HomeTournament } from '../data/homeTournaments';
@@ -28,6 +30,7 @@ const eventPath = withBase(tournament.href);
     </div>
     <h3 id={`home-${tournament.id}-title`}>{tournament.heading}<br /><em>{tournament.emphasis}</em></h3>
     <p class="event-intro">{tournament.intro}</p>
+    {tournament.id === goalkeeperCamp.id && <TorwarttagePrices />}
     <dl>{tournament.facts.map((fact) => <div class:list={{ wide: fact.wide }}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
     <a class="event-button" href={tournament.signup ? `${eventPath}#anmeldung` : eventPath}>{tournament.actionLabel}<span aria-hidden="true">↗</span></a>
     {tournament.signup && <a class="event-details" href={eventPath}>Alle Infos zum Spieltag <span aria-hidden="true">→</span></a>}
