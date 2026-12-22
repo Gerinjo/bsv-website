@@ -1,0 +1,172 @@
+---
+import { withBase } from '../utils/paths';
+import { campOptions } from '../utils/torwarttage';
+
+const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
+  || 'https://avbkhyptztqitlgqnajn.supabase.co/functions/v1/contact-request';
+---
+
+<form data-keeper-form data-endpoint={endpoint}>
+  <p>Bitte meldet jedes Kind einzeln an. Die Angaben mit * sind erforderlich.</p>
+  <fieldset>
+    <legend>Wann möchtet ihr dabei sein? *</legend>
+    {campOptions.map(option => (
+      <label class="choice">
+        <input type="radio" name="days" value={option.key} required />
+        <span><strong>{option.name}</strong><small>{option.date} · {option.ages}</small></span>
+        <b>{option.price === null ? 'Preis folgt' : `${option.price} €`}</b>
+      </label>
+    ))}
+    <p class="note">Ein einzelner Tag ist eine unverbindliche Vormerkung. Erst wenn ihr dem Preis zusagt, wird daraus eine Anmeldung.</p>
+  </fieldset>
+  <fieldset>
+    <legend>Kontakt der Eltern</legend>
+    <div class="fields">
+      <label>Vorname *<input name="firstName" required minlength="2" maxlength="80" autocomplete="given-name" /></label>
+      <label>Nachname *<input name="lastName" required minlength="2" maxlength="80" autocomplete="family-name" /></label>
+      <label>E-Mail *<input name="email" type="email" required maxlength="160" autocomplete="email" /></label>
+      <label>Telefon *<input name="phone" type="tel" required minlength="6" maxlength="40" autocomplete="tel" /></label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Kind und Trikot</legend>
+    <div class="fields">
+      <label>Vor- und Nachname des Kindes *<input name="childName" autocomplete="off" required minlength="3" maxlength="100" /></label>
+      <label>Geburtsjahr *<input name="birthYear" type="number" inputmode="numeric" min="2000" max="2027" required /></label>
+      <label>Trikotgröße *<input name="shirtSize" required maxlength="12" placeholder="z. B. 152 oder S" /></label>
+      <label>Rückennummer *<input name="shirtNumber" inputmode="numeric" pattern="[0-9]{1,2}" required maxlength="2" /></label>
+      <label class="wide">Name auf dem Trikot *<input name="shirtName" required maxlength="40" autocomplete="off" /></label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Mittagessen</legend>
+    <label class="check"><input name="vegetarian" type="checkbox" />Mein Kind möchte vegetarisch essen.</label>
+    <label class="check"><input name="callback" type="checkbox" />Bitte ruft mich wegen der Verpflegung an.</label>
+  </fieldset>
+  <fieldset>
+    <legend>Anmeldung abschicken</legend>
+    <label class="check"><input type="checkbox" required name="consent" /><span>Ich bin erziehungsberechtigt und damit einverstanden, dass der BSV meine Angaben und die meines Kindes zur Organisation der Torwarttage verarbeitet. Die <a href={withBase('/datenschutz#torwarttage')} target="_blank" rel="noopener">Datenschutzhinweise</a> habe ich gelesen. *</span></label>
+    <label hidden aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
+    <input type="hidden" name="captchaToken" />
+    <div class="captcha">
+      <label><span data-challenge>Spamschutz wird geladen …</span><input name="captchaAnswer" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" required autocomplete="off" /></label>
+      <button type="button" class="reload">Neue Aufgabe</button>
+    </div>
+    <button class="send" type="submit" disabled>Anmeldung an den BSV senden <span aria-hidden="true">↗</span></button>
+  </fieldset>
+  <p role="status" tabindex="-1" aria-live="polite"></p>
+  <noscript>Bitte aktiviert JavaScript für den Spamschutz.</noscript>
+</form>
+
+<script>
+  import { makeCampRequest } from '../utils/torwarttage';
+  const form = document.querySelector<HTMLFormElement>('[data-keeper-form]');
+  if (form) {
+    const endpoint = form.dataset.endpoint!;
+    const challenge = form.querySelector<HTMLElement>('[data-challenge]')!;
+    const token = form.querySelector<HTMLInputElement>('[name="captchaToken"]')!;
+    const answer = form.querySelector<HTMLInputElement>('[name="captchaAnswer"]')!;
+    const status = form.querySelector<HTMLElement>('[role="status"]')!;
+    const send = form.querySelector<HTMLButtonElement>('.send')!;
+    const reload = form.querySelector<HTMLButtonElement>('.reload')!;
+    const refresh = async () => {
+      token.value = answer.value = '';
+      reload.disabled = send.disabled = true;
+      challenge.textContent = 'Spamschutz wird geladen …';
+      try {
+        const response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+        const task = await response.json();
+        if (!response.ok || !task.ok || !task.token) throw new Error();
+        token.value = task.token;
+        challenge.textContent = `Spamschutz · ${task.a} + ${task.b} = ? *`;
+        send.disabled = false;
+      } catch {
+        challenge.textContent = 'Spamschutz nicht verfügbar. Bitte neue Aufgabe laden.';
+      } finally {
+        reload.disabled = false;
+      }
+    };
+    const updateAction = () => {
+      const choice = form.querySelector<HTMLInputElement>('[name=days]:checked')?.value;
+      send.firstChild!.textContent = choice && choice !== 'both'
+        ? 'Unverbindlich vormerken ' : 'Anmeldung an den BSV senden ';
+    };
+    form.addEventListener('change', updateAction);
+    updateAction();
+    reload.addEventListener('click', refresh);
+    void refresh();
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (send.disabled || !token.value || !form.reportValidity()) return;
+      const singleDay = new FormData(form).get('days') !== 'both';
+      let payload;
+      try {
+        payload = makeCampRequest(new FormData(form));
+      } catch (error) {
+        status.textContent = (error as Error).message;
+        status.focus();
+        return;
+      }
+      send.disabled = reload.disabled = true;
+      status.textContent = 'Eure Angaben werden übermittelt …';
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload), signal: AbortSignal.timeout(35000),
+        });
+        const result = await response.json();
+        if (result.saved || (response.ok && result.ok)) {
+          status.textContent = response.ok && result.ok
+            ? singleDay
+              ? 'Danke! Eure unverbindliche Vormerkung ist eingegangen. Der BSV meldet sich bei euch mit dem Einzelpreis.'
+              : 'Danke! Eure Anmeldung ist eingegangen. Stefan Gastaudo und die Jugendleitung melden sich bei euch zur Teilnahme und Zahlung.'
+            : 'Eure Anmeldung ist gespeichert, aber die Weiterleitung ist fehlgeschlagen. Bitte meldet euch über die Kontaktseite und sendet das Formular nicht erneut ab.';
+          form.reset();
+          form.querySelectorAll('fieldset').forEach(section => { section.disabled = true; section.hidden = true; });
+          form.querySelector('p')!.hidden = true;
+          status.focus();
+          return;
+        }
+        status.textContent = result.message || 'Bitte überprüft eure Angaben und versucht es erneut.';
+      } catch {
+        status.textContent = 'Wir konnten den Eingang nicht prüfen. Fragt bitte vor einer erneuten Anmeldung beim BSV nach.';
+      }
+      status.focus();
+      void refresh();
+    });
+  }
+</script>
+
+<style>
+  form { background: white; padding: clamp(18px, 3.2vw, 40px); color: #173d2b; border-top: 5px solid var(--bsv-green, #164f32); }
+  p { line-height: 1.6; margin: 0; }
+  fieldset { border: 0; padding: 0; margin: 30px 0 0; min-width: 0; }
+  legend { padding: 0; margin-bottom: 15px; font-size: 1.15rem; line-height: 1.3; font-weight: 850; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  label { font-size: .86rem; font-weight: 700; line-height: 1.5; }
+  .fields label, .captcha label { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+  .wide { grid-column: 1/-1; }
+  input, button { font: inherit; }
+  input:not([type=checkbox],[type=radio]) { box-sizing: border-box; padding: 11px 12px; width: 100%; font-size: 1rem; border: 1px solid #879c90; background: #fff; color: #132d20; min-width: 0; }
+  input:is([type=checkbox],[type=radio]) { margin: 0; width: 19px; height: 19px; flex: none; accent-color: #164f32; }
+  .choice, .check { display: flex; gap: 12px; cursor: pointer; }
+  .check { align-items: flex-start; font-weight: 500; margin: 10px 0; }
+  .choice { padding: 13px 15px; margin-bottom: 6px; align-items: center; border: 1px solid #cfdbd3; }
+  .note { font-size: .86rem; padding-top: 6px; }
+  .choice:has(:checked) { border-color: #164f32; background: #edf6ed; box-shadow: inset 3px 0 #164f32; }
+  .choice b { margin-left: auto; font-size: 1rem; white-space: nowrap; }
+  .choice small { display: block; font-size: .82rem; font-weight: 500; }
+  .captcha { margin: 22px 0; display: flex; align-items: end; gap: 14px; flex-wrap: wrap; }
+  button { cursor: pointer; color: inherit; font-size: .9rem; font-weight: 800; border: 0; }
+  .reload { padding: 12px 0; background: none; text-decoration: underline; }
+  .send { width: 100%; background: var(--bsv-green, #164f32); color: white; display: flex; align-items: center; justify-content: space-between; padding: 16px; gap: 12px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  a { color: inherit; text-underline-offset: .15em; }
+  :focus-visible { outline: 3px solid #087bc1; outline-offset: 3px; }
+  [role=status]:not(:empty) { padding: 16px; margin-top: 15px; background: #eff5ec; font-weight: 750; }
+  @media(max-width: 560px) {
+    .fields { grid-template-columns: 1fr; }
+    .choice { padding: 10px; gap: 8px; }
+    .choice b { font-size: .88rem; }
+  }
+</style>

@@ -1,11 +1,12 @@
 import { URMEL_EVENT } from '../../supabase/functions/_shared/urmel-event.mjs';
+import { goalkeeperCamp, jakoCamp } from './camps';
 import { girlsCup } from './girlsCup';
 import { urmelGallery } from './urmelImages';
 import type { EventGallery } from './eventGallery';
 
 export interface HomeTournament {
   id: string;
-  eventId: string;
+  eventId?: string;
   name: string;
   shortName: string;
   category: string;
@@ -43,19 +44,33 @@ export const homeTournaments: HomeTournament[] = [
     href: girlsCup.href, actionLabel: 'Turnierinfos & Mannschaften',
   },
   {
-    id: 'jako-fussballcamp', eventId: 'fe431aeb-4d77-455b-af54-e47a11e58911',
-    name: 'JAKO Fußballcamp 2027', shortName: 'JAKO-Camp', category: 'Osterferien · Fußballcamp',
-    isoDate: '2027-03-30', endDate: '2027-04-02',
-    heading: 'JAKO Fußballcamp', emphasis: 'in den Osterferien',
-    intro: 'Vier Tage Fußball mit JAKO und Teamsport Bodensee. Zum Start bekommt ihr ein Trikot mit eurem Namen, Hose, Stutzen, Trainingsball und Trinkflasche.',
-    logo: { src: '/images/shop/jako-logo.jpg', alt: 'JAKO', whiteBackground: true },
-    photo: { src: 'https://maejihwjzxkmthjavgnx.supabase.co/storage/v1/object/public/club-event-public/fe431aeb-4d77-455b-af54-e47a11e58911/1e5da43d-f076-48ab-9c8d-6431155b03b7.jpeg', alt: 'Drei Kinder in blauen Trikots beim JAKO Fußballcamp', caption: 'JAKO Fußballcamp beim BSV Nordstern', width: 1920, height: 345, fit: 'players' },
+    id: goalkeeperCamp.id, name: goalkeeperCamp.name, shortName: 'Torwarttage',
+    isoDate: goalkeeperCamp.isoDate, endDate: goalkeeperCamp.endDate,
+    category: `Torwartcamp · Täglich ${goalkeeperCamp.hours}`, heading: 'Nordstern', emphasis: 'Torwarttage 2027',
+    intro: 'Wie stehst du bei einem Schuss aus spitzem Winkel? Wann gehst du im Eins gegen Eins raus? Trainiere mit uns an einem oder beiden Tagen.',
+    logo: crest,
+    photo: { src: goalkeeperCamp.image, alt: 'Fußball auf dem Weg ins Tor', caption: 'Nordstern Torwarttage auf dem BSV-Sportplatz', width: 520, height: 430, fit: 'contain' },
     facts: [
-      { label: 'Training', value: 'Täglich 9–16 Uhr' },
-      { label: 'Preis', value: '209 € · 219 € mit Rücktrittsversicherung' },
+      { label: '30. März · BASIC', value: '7 bis 10 Jahre' },
+      { label: '31. März · TOP', value: '10 bis 14 Jahre' },
       sportplatz,
     ],
-    href: 'https://team.jako.com/de-de/team/fussballcamp_bsv_nordstern_radolfzell/extended_coupon_order/', actionLabel: 'Bei JAKO anmelden',
+    href: goalkeeperCamp.href, actionLabel: 'Torwarttage & Anmeldung',
+  },
+  {
+    id: jakoCamp.id, eventId: jakoCamp.eventId,
+    name: jakoCamp.name, shortName: 'JAKO-Camp', category: 'Osterferien · Teamsport Bodensee',
+    isoDate: jakoCamp.isoDate, endDate: jakoCamp.endDate,
+    heading: 'JAKO Fußballcamp', emphasis: 'in den Osterferien',
+    intro: 'Vier Tage Fußball mit JAKO und Teamsport Bodensee. Zum Start bekommt ihr ein Trikot mit eurem Namen, Hose, Stutzen, Trainingsball und Trinkflasche.',
+    logo: { src: jakoCamp.logo, alt: 'JAKO', whiteBackground: true },
+    photo: { src: jakoCamp.image, alt: jakoCamp.imageAlt, caption: 'JAKO Fußballcamp beim BSV Nordstern', width: 1920, height: 345, fit: 'players' },
+    facts: [
+      { label: 'Training', value: `Täglich ${jakoCamp.hours}` },
+      { label: 'Preis', value: `${jakoCamp.fee} · ${jakoCamp.insuredFee} mit Rücktrittsversicherung` },
+      sportplatz,
+    ],
+    href: jakoCamp.href, actionLabel: 'Campinfos & Anmeldung',
   },
   {
     id: 'urmel-cup', eventId: '3f828b10-26d5-4e05-b164-255feedfe66d',

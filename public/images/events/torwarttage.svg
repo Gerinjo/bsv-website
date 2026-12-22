@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 430" fill="none">
+  <defs>
+    <pattern id="keeper-net" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" stroke="#b4d2b7" stroke-opacity=".28" stroke-width="1" /></pattern>
+    <radialGradient id="keeper-glow"><stop stop-color="#b8d057" stop-opacity=".3"/><stop offset="1" stop-color="#b8d057" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="295" cy="200" r="210" fill="url(#keeper-glow)" />
+  <path d="M65 340L425 340L477 391H16L65 340Z" fill="#0a2c20" stroke="#74997e" stroke-opacity=".3" />
+  <path d="M111 128H449V324H111Z" fill="url(#keeper-net)" stroke="#86aa8c" stroke-width="2" />
+  <path d="M64 170L111 128M405 170L449 128M405 364L449 324M64 364L111 324" stroke="#9bbaa0" stroke-width="2"/>
+  <path d="M65 365V169H405V365" stroke="#f3f6e8" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M104 310C177 316 230 285 270 225" stroke="#f4d638" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 10"/>
+  <path d="M259 228L277 213L276 237" stroke="#f4d638" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(306 174) rotate(-18)">
+    <circle r="53" fill="#f4d638"/>
+    <path d="M0 -22L22 -7L14 19H-14L-22 -7Z" fill="#123d28"/>
+    <path d="M0 -22V-51M22 -7L49 -16M14 19L30 42M-14 19L-30 42M-22 -7L-49 -16" stroke="#123d28" stroke-width="3"/>
+    <path d="M-17 -49L0 -39L17 -49M50 -5L38 -18L43 -32M40 35L22 34L19 49M-19 49L-22 34L-40 35M-43 -32L-38 -18L-50 -5" stroke="#123d28" stroke-width="3"/>
+  </g>
+  <path d="M368 84V108M356 96H380M183 77V93M175 85H191" stroke="#f4d638" stroke-width="2" />
+</svg>

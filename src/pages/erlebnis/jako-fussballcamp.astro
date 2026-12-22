@@ -1,0 +1,154 @@
+---
+import Footer from '../../components/Footer.astro';
+import Header from '../../components/Header.astro';
+import Layout from '../../layouts/Layout.astro';
+import { jakoCamp as camp } from '../../data/camps';
+import { withBase } from '../../utils/paths';
+---
+
+<Layout
+  title={`${camp.name} | BSV Nordstern Radolfzell`}
+  description="JAKO Fußballcamp mit Teamsport Bodensee beim BSV Nordstern Radolfzell vom 30. März bis 2. April 2027. Vier Tage Training von 9 bis 16 Uhr inklusive Ausrüstung. Direkt bei JAKO anmelden."
+>
+  <Header />
+  <main class="camp">
+    <section class="hero" aria-labelledby="camp-title">
+      <div class="shell">
+        <a class="back" href={withBase('/erlebnis')}>← Alle Erlebnisse</a>
+        <div class="hero-grid">
+          <div>
+            <p class="eyebrow">Teamsport Bodensee · Osterferien 2027</p>
+            <h1 id="camp-title">JAKO<br /><em>Fußballcamp</em> 2027</h1>
+            <p class="intro">Vom 30. März bis 2. April gehört der Platz euch. Trainiert vier Tage mit anderen Kindern beim BSV Nordstern in Radolfzell.</p>
+            <a class="cta" href={camp.registration}>Jetzt bei JAKO anmelden <span aria-hidden="true">↗</span></a>
+          </div>
+          <figure>
+            <img class="players" src={camp.image} alt={camp.imageAlt} width="1920" height="345" fetchpriority="high" />
+            <figcaption>
+              <img src={withBase(camp.logo)} width="110" height="58" alt="JAKO" />
+              <div><small>Partner vor Ort</small><strong>Teamsport Bodensee</strong></div>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <dl class="facts shell" aria-label="Camp im Überblick">
+      <div>
+        <dt>Termin</dt>
+        <dd><time datetime={camp.isoDate}>30. März</time> – <time datetime={camp.endDate}>2. April 2027</time>
+          <span>Dienstag bis Freitag</span></dd>
+      </div>
+      <div>
+        <dt>Trainingszeit</dt>
+        <dd>{camp.hours}<span>an allen vier Tagen</span></dd>
+      </div>
+      <div>
+        <dt>Treffpunkt</dt>
+        <dd>BSV Nordstern Radolfzell<span>{camp.address}</span></dd>
+      </div>
+    </dl>
+
+    <section class="details shell" aria-label="Ausrüstung und Anmeldung">
+      <div class="kit">
+        <p class="eyebrow">Im Preis enthalten</p>
+        <h2>Dein Trikot.<br /><em>Dein Name.</em></h2>
+        <p>Am ersten Camptag bekommst du deine komplette Ausrüstung auf dem Sportplatz.</p>
+        <ul>
+          <li>JAKO-Trikot mit deinem Namen</li>
+          <li>Hose und Stutzen</li>
+          <li>Trainingsball passend zu deinem Alter</li>
+          <li>Trinkflasche</li>
+        </ul>
+      </div>
+      <div class="booking" id="anmeldung">
+        <h2>Teilnahme & Anmeldung</h2>
+        <dl class="rates">
+          <div><dt>Ohne Rücktrittsversicherung</dt><dd>{camp.fee}</dd></div>
+          <div><dt>Mit Rücktrittsversicherung</dt><dd>{camp.insuredFee}</dd></div>
+        </dl>
+        <p>Die Preise gelten pro Kind für alle vier Tage. Im JAKO-Teamshop seht ihr die freien Plätze und könnt euer Kind anmelden.</p>
+        <a class="cta" href={camp.registration}>Zur Campanmeldung <span aria-hidden="true">↗</span></a>
+        <p class="contact">Fragen zur Anmeldung? <strong>{camp.email}</strong></p>
+      </div>
+    </section>
+  </main>
+  <Footer />
+</Layout>
+
+<style>
+  .camp {
+    --forest: var(--bsv-green, #164f32);
+    --ink: var(--bsv-ink, #142d1d);
+    --rule: var(--bsv-border, #d2dcd4);
+    --bsv-context-ink: initial;
+    --bsv-context-accent: var(--bsv-accent-on-light, #164f32);
+    color: var(--ink);
+    background: var(--bsv-cream, #f3f6f1);
+  }
+  .shell { width: min(1160px, calc(100% - 48px)); margin-inline: auto; }
+  h1, h2, p, dl, dd, figure, ul { margin: 0; }
+  h1, h2 { letter-spacing: -.045em; line-height: 1.02; text-wrap: balance; }
+  em { font-family: Georgia, serif; font-weight: 400; }
+  p { line-height: 1.65; }
+  .hero { background: linear-gradient(113deg, var(--bsv-deep, #092f20), var(--forest)); color: #fff; padding: 36px 0 102px; }
+  .back { font-size: .85rem; font-weight: 750; color: inherit; text-underline-offset: .3em; }
+  .hero-grid, .details { display: grid; align-items: center; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: clamp(32px, 5vw, 72px); }
+  .hero-grid { margin-top: 40px; }
+  .eyebrow, .facts dt, figcaption small { display: block; font-size: .72rem; font-weight: 850; text-transform: uppercase; letter-spacing: .1em; }
+  h1 { margin-block: 14px 21px; font-size: clamp(3rem, 5.4vw, 5rem); }
+  h1 em { white-space: nowrap; }
+  .intro { max-width: 46ch; font-size: 1.06rem; }
+  .cta { display: inline-flex; gap: 30px; justify-content: space-between; align-items: center; font-weight: 850; padding: 16px 21px; margin-top: 25px; background: var(--forest); color: #fff; text-decoration: none; line-height: 1.35; }
+  .hero .cta { color: #103f2b; background: white; }
+  .cta span { font-size: 1.2rem; }
+  .cta:hover { text-decoration: underline; text-underline-offset: .25em; }
+  a:focus-visible { outline: 3px solid currentColor; outline-offset: -6px; }
+  .back:focus-visible { outline-offset: 4px; }
+  figure { background: white; color: #123620; box-shadow: 0 22px 45px rgb(3 23 14 / 20%); }
+  .players { display: block; width: 100%; height: auto; aspect-ratio: 2.34; object-fit: cover; object-position: left center; }
+  figcaption { display: flex; padding: 20px 24px; align-items: center; gap: 24px; }
+  figcaption img { object-fit: contain; width: 24%; max-width: 110px; height: auto; }
+  figcaption strong { display: block; margin-top: 4px; font-size: clamp(1.05rem, 1.55vw, 1.36rem); line-height: 1.25; }
+  .facts { display: grid; grid-template-columns: 1fr .85fr 1.25fr; margin-top: -46px; background: white; box-shadow: 0 8px 24px rgb(8 42 21 / 6%); }
+  .facts div { padding: clamp(22px, 2.5vw, 36px); }
+  .facts div + div { border-left: 1px solid var(--rule); }
+  .facts dt, .kit .eyebrow { color: var(--forest); }
+  .facts dd { margin-top: 10px; font-size: clamp(1.12rem, 1.65vw, 1.38rem); line-height: 1.35; font-weight: 800; letter-spacing: -.02em; }
+  .facts span { display: block; margin-top: 6px; font-size: .94rem; font-weight: 450; letter-spacing: normal; }
+  .details { padding-block: clamp(50px, 7vw, 96px); }
+  .kit h2 { font-size: clamp(2.4rem, 4vw, 4rem); margin-block: 13px 22px; }
+  .kit p { max-width: 46ch; }
+  ul { padding: 0; list-style: none; margin-top: 20px; }
+  li { border-top: 1px solid var(--rule); padding: 12px 0; display: flex; gap: 14px; align-items: baseline; font-weight: 650; }
+  li::before { content: ''; width: 9px; height: 9px; flex: none; background: var(--forest); border-radius: 50%; }
+  .booking { padding: clamp(20px, 3vw, 42px); background: white; border-top: 5px solid var(--forest); scroll-margin-top: 140px; }
+  .booking h2 { font-size: clamp(1.6rem, 2.15vw, 2.1rem); }
+  .rates { margin-block: 23px; border-bottom: 1px solid var(--rule); }
+  .rates div { padding: 15px 0; border-top: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .rates dd { font-weight: 900; white-space: nowrap; font-size: 1.45rem; color: var(--forest); }
+  .rates dt { hyphens: auto; overflow-wrap: anywhere; }
+  .contact { margin-top: 18px; font-size: .9rem; }
+  .contact strong { color: var(--forest); overflow-wrap: anywhere; }
+  @media(max-width: 850px) {
+    .hero-grid, .details { grid-template-columns: 1fr; }
+    .hero-grid { margin-top: 26px; }
+    .hero { padding-block: 30px 76px; }
+    .intro, .kit p { max-width: 54ch; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .facts div:last-child { grid-column: 1/-1; border-left: 0; border-top: 1px solid var(--rule); }
+  }
+  @media(max-width: 540px) {
+    .shell { width: calc(100% - 32px); }
+    h1 { font-size: clamp(2.5rem, 11vw, 3.6rem); }
+    .cta { display: flex; gap: 8px; padding: 14px; font-size: .95rem; }
+    figcaption { padding: 14px 16px; gap: 14px; }
+    figcaption small { font-size: .62rem; }
+    .facts { grid-template-columns: 1fr; }
+    .facts div { padding: 17px 20px; }
+    .facts div + div { border: 0; border-top: 1px solid var(--rule); }
+    .facts dd { margin-top: 4px; }
+    .facts span { margin-top: 3px; }
+    .rates dd { font-size: 1.18rem; }
+  }
+</style>

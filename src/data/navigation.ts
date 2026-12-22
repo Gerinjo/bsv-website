@@ -1,5 +1,5 @@
 import { mediaChannels } from './media';
-import { URMEL_EVENT } from '../../supabase/functions/_shared/urmel-event.mjs';
+import { experienceGroups } from './erlebnis';
 
 export type MenuLink = {
   label: string;
@@ -115,24 +115,11 @@ export const menu: MenuItem[] = [
     ],
   },
   {
-    label: 'Erlebnis', href: '/erlebnis', groups: [
-      { title: 'Fußballcamps', links: [
-        { label: 'SKECHERS Fußballschule mit Bernd Voss', href: '/erlebnis/skechers-fussballschule' },
-        { label: 'Porsche Mädchenfußballcamp', href: '/erlebnis/porsche-maedchenfussballcamp' },
-        { label: 'Save & Play Torwartcamp', href: '/erlebnis/torwartcamp' },
-      ]},
-      { title: 'Turniere & Aktionstage', links: [
-        { label: 'Bodensee Indoor Girls Cup 2027', href: '/erlebnis/bodensee-indoor-girls-cup' },
-        { label: URMEL_EVENT.name, href: '/erlebnis/urmel-bambini-spieltag' },
-        { label: 'Bürgerstiftung · Grundschulturnier', href: '/erlebnis/buergerstiftung-grundschulturnier' },
-        { label: 'Tag des Mädchenfußballs', href: '/events/tag-des-maedchenfussballs' },
-        { label: 'Allianz Juniors Cup – D-Junioren', href: '/events/allianz-juniors-cup-d' },
-        { label: 'Allianz Juniors Cup – C-Juniorinnen', href: '/events/allianz-juniors-cup-c' },
-      ]},
-      { title: 'Benefits', links: [
-        { label: 'MC Shape Radolfzell', href: '/erlebnis/mcshape-radolfzell' },
-      ]},
-    ],
+    label: 'Erlebnis', href: '/erlebnis',
+    groups: experienceGroups.map(group => ({
+      title: group.title,
+      links: group.items.map(item => ({ label: item.menuTitle, href: item.actionHref })),
+    })),
   },
   {
     label: 'Sponsoring', href: '/werbepartner', groups: [

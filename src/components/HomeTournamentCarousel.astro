@@ -19,7 +19,7 @@ const homeTournaments = upcomingYouthEvents(cards, Astro.props.calendar);
         <button type="button" data-tournament-next aria-label="Nächstes Jugendevent" aria-controls="home-tournament-track"><span aria-hidden="true">→</span></button>
       </div>
     </div>
-    <div class="tournament-pagination" role="group" aria-label="Jugendevent auswählen" data-tournament-controls hidden>
+    <div class="tournament-pagination" style={`--dates:${homeTournaments.length}`} role="group" aria-label="Jugendevent auswählen" data-tournament-controls hidden>
       {homeTournaments.map((tournament, index) => (
         <button type="button" data-tournament-select={index} aria-pressed={index === 0 ? 'true' : 'false'} aria-controls={tournament.id}>
           <time datetime={tournament.isoDate}>{tournament.shortDate}</time>
@@ -124,18 +124,19 @@ const homeTournaments = upcomingYouthEvents(cards, Astro.props.calendar);
   [data-ready=true] .tournament-track { scrollbar-width: none; }[data-ready=true] .tournament-track::-webkit-scrollbar { display: none; }
   .tournament-slide { position: relative; display: grid; flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-top: 130px; }
   .tournament-footer { display: flex; align-items: center; gap: 17px; padding-top: 13px; }
-  .tournament-pagination { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 5px; margin-bottom: 12px; }
+  .tournament-pagination { display: grid; grid-template-columns: repeat(var(--dates),minmax(0,1fr)); gap: 5px; margin-bottom: 12px; }
   .tournament-pagination button {
     display: grid; gap: 5px; align-content: center; padding: 13px 10px; text-align: left;
     border: 0; border-bottom: 4px solid transparent; background: #fff; color: #153d2a;
-    font-weight: 800; font-size: clamp(.78rem, 1.1vw, .93rem); line-height: 1.25;
+    font-weight: 800; overflow-wrap: anywhere; hyphens: auto; font-size: clamp(.78rem, 1.04vw, .93rem); line-height: 1.25;
   }
   .tournament-pagination time { font-size: .78rem; font-weight: 650; font-variant-numeric: tabular-nums; }
   .tournament-pagination button:hover { border-color: var(--bsv-green, #164f32); }
   .tournament-pagination button[aria-pressed=true] {
     background: var(--bsv-green, #164f32); color: var(--bsv-on-dark, #fff); border-color: var(--bsv-yellow, #f4d638);
   }
-  @media(max-width: 990px) { .tournament-pagination { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+  @media(max-width: 1180px) { .tournament-pagination { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+  @media(max-width: 700px) { .tournament-pagination { grid-template-columns: repeat(3,minmax(0,1fr)); } }
   @media(max-width: 560px) {
     .tournament-pagination { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .tournament-pagination button { padding: 9px 8px; gap: 3px; }

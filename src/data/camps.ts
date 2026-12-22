@@ -1,0 +1,31 @@
+export const jakoCamp = {
+  id: 'jako-fussballcamp',
+  eventId: 'fe431aeb-4d77-455b-af54-e47a11e58911',
+  href: '/erlebnis/jako-fussballcamp',
+  name: 'Teamsport Bodensee · JAKO Fußballcamp 2027',
+  isoDate: '2027-03-30',
+  endDate: '2027-04-02',
+  date: '30.03. – 02.04.2027',
+  hours: '9 bis 16 Uhr',
+  venue: 'Sportanlage des BSV Nordstern Radolfzell',
+  address: 'Schlesierstraße 43, 78315 Radolfzell',
+  fee: '209 €',
+  insuredFee: '219 €',
+  registration: 'https://team.jako.com/de-de/team/fussballcamp_bsv_nordstern_radolfzell/extended_coupon_order/',
+  email: 'fussballcamp@jako.com',
+  logo: '/images/shop/jako-logo.jpg',
+  image: 'https://maejihwjzxkmthjavgnx.supabase.co/storage/v1/object/public/club-event-public/fe431aeb-4d77-455b-af54-e47a11e58911/1e5da43d-f076-48ab-9c8d-6431155b03b7.jpeg',
+  imageAlt: 'Drei Kinder in blauen Trikots beim JAKO Fußballcamp',
+} as const;
+
+export const goalkeeperCamp = {
+  id: 'torwartcamp',
+  name: 'Nordstern Torwarttage 2027',
+  isoDate: '2027-03-30',
+  endDate: '2027-03-31',
+  date: '30. & 31. März 2027',
+  hours: '9 bis 16 Uhr',
+  href: '/erlebnis/torwartcamp',
+  image: '/images/events/torwarttage.svg',
+  venue: 'BSV-Sportplatz · Schlesierstraße 43, Radolfzell',
+} as const;

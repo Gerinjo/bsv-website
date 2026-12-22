@@ -3,22 +3,65 @@ import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
 import Layout from '../../layouts/Layout.astro';
 import { withBase } from '../../utils/paths';
+import TorwarttageForm from '../../components/TorwarttageForm.astro';
+import { goalkeeperCamp as camp } from '../../data/camps';
+import { campOptions } from '../../utils/torwarttage';
+const [basic, top, both] = campOptions;
+const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format() > camp.endDate;
 ---
 
-<Layout title="Oster Torwartcamp 2026 | BSV Nordstern Radolfzell" description="Rückblick auf das Oster Torwartcamp 2026 beim BSV Nordstern Radolfzell.">
+<Layout title={`${camp.name} | BSV Nordstern Radolfzell`} description="Torwartcamp am 30. und 31. März 2027 auf dem BSV-Sportplatz in Radolfzell. BASIC für 7 bis 10 Jahre und TOP für 10 bis 14 Jahre. Einzeln oder zusammen anmelden.">
   <Header />
   <main class="camp-page">
     <section class="hero">
-      <div class="shell">
-        <a href={withBase('/erlebnis')}>← Zurück zu Erlebnis</a>
-        <span>Torwarttraining & Feriencamp</span>
-        <h1>Oster Torwartcamp<br /><em>2026</em></h1>
-        <p>Zwei Tage voller Einsatz, Spaß und Emotionen – mit jungen Torhütern aus verschiedenen Vereinen und allem, was echtes Torwarttraining ausmacht.</p>
+      <div class="shell lead">
+        <div>
+          <a href={withBase('/erlebnis')}>← Alle Erlebnisse</a>
+          <span>Torwartcamp · {camp.date}</span>
+          <h1>Nordstern<br /><em>Torwarttage</em> 2027</h1>
+          <p>Flach ins Eck oder hoch unter die Latte? Trainiere mit Stefan Gastaudo und seinem Team jeweils von {camp.hours} auf dem BSV-Sportplatz in Radolfzell. Du kannst einen Tag mitmachen oder beide kombinieren.</p>
+          <div class="actions">
+            {!closed && <a class="sign-up" href="#anmeldung">Jetzt beim BSV anmelden ↓</a>}
+            <a href="#rueckblick">Rückblick 2026 ↓</a>
+          </div>
+        </div>
+        <img src={withBase(camp.image)} width="520" height="430" alt="" />
       </div>
     </section>
 
-    <section class="intro shell">
+    <section class="days shell" aria-label="Die beiden Trainingstage">
+      <article>
+        <time datetime={camp.isoDate}>Dienstag · {basic.date} 2027</time>
+        <h2>{basic.name} <em>· {basic.ages}</em></h2>
+        <p>Wo stehst du, wenn der Ball aufs Tor kommt? Wir üben die Grundstellung, das Fangen und das sichere Abrollen.</p>
+      </article>
+      <article>
+        <time datetime={camp.endDate}>Mittwoch · {top.date} 2027</time>
+        <h2>{top.name} <em>· {top.ages}</em></h2>
+        <p>Du reagierst auf Schüsse aus kurzer Distanz und entscheidest im Eins gegen Eins, wann du dem Ball entgegengehst.</p>
+      </article>
+    </section>
+
+    <section class="registration shell" id="anmeldung" aria-labelledby="registration-title">
+      <div class="booking-copy">
+        <span>Nordstern Torwarttage 2027</span>
+        <h2 id="registration-title">Deine Anmeldung</h2>
+        <p>BASIC und TOP kannst du einzeln oder zusammen buchen. Die Altersangaben helfen dir bei der Auswahl.</p>
+        <dl>
+          <div><dt>Sportplatz</dt><dd>BSV Nordstern Radolfzell<br />Schlesierstraße 43, 78315 Radolfzell</dd></div>
+          <div><dt>Trainingszeiten</dt><dd>An beiden Tagen von {camp.hours}.</dd></div>
+          <div><dt>Teilnahmebeitrag</dt><dd>Beide Tage zusammen kosten <strong>{both.price} €</strong>. Für einen einzelnen Tag könnt ihr euer Kind unverbindlich vormerken. Wir teilen euch den Preis mit, bevor ihr zusagt.</dd></div>
+          <div><dt>Mit dabei</dt><dd>Torwarttraining, Trikot, Mittagessen und das Torwart-Battle zum Abschluss.</dd></div>
+        </dl>
+        <p>Stefan Gastaudo und die Jugendleitung erhalten eure Anmeldung. Bitte wartet mit der Zahlung auf die Bestätigung des BSV.</p>
+        <a href={withBase('/kontakt?thema=goalkeeping')}>Fragen an Stefan Gastaudo →</a>
+      </div>
+      {closed ? <p>Die Anmeldung für 2027 ist beendet.</p> : <TorwarttageForm />}
+    </section>
+
+    <section class="intro shell" id="rueckblick">
       <div>
+        <span class="archive">Rückblick · Oster-Torwartcamp 2026</span>
         <h2>Nass. Dreckig. Glücklich.</h2>
         <p>Regen, Wind und sogar Hagel konnten die Teilnehmer nicht bremsen. Beim Oster Torwartcamp 2026 wurde gefangen, gehechtet, gehalten und natürlich auch viel gelacht.</p>
         <p>Mit viel Motivation, Teamgeist und sichtbaren Lernfortschritten trainierten die jungen Torhüter zwei Tage lang auf dem Platz des BSV Nordstern.</p>
@@ -80,5 +123,43 @@ import { withBase } from '../../utils/paths';
 </Layout>
 
 <style>
+  .lead, .days, .registration { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 30px; }
+  .lead img { width: 100%; height: auto; max-width: 470px; margin-inline: auto; }
+  .camp-page .hero { padding: 38px 0 96px; }
+  .camp-page .hero span { margin-top: 40px; }
+  .camp-page .hero h1 { font-size: clamp(2.9rem, 5vw, 4.5rem); line-height: 1; }
+  .actions { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-top: 28px; }
+  .actions a { font-size: .9rem; }
+  .actions .sign-up { background: white; color: #164f32; padding: 16px 21px; }
+  .actions a:hover, .hero a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .days { align-items: stretch; margin-top: -46px; gap: 16px; }
+  .days article { background: white; padding: clamp(22px, 3vw, 38px); border-top: 4px solid #e8ce37; }
+  .days article + article { border-color: #6baa8a; }
+  .days time, .booking-copy > span, .archive, dt { color: #265337; font-size: .75rem; font-weight: 850; text-transform: uppercase; letter-spacing: .07em; }
+  .days h2 { font-size: clamp(1.6rem, 2.45vw, 2.15rem); margin: 14px 0; letter-spacing: -.025em; }
+  .days h2 em { font: italic 1em Georgia, serif; }
+  .days p, .booking-copy p, dd { line-height: 1.65; }
+  .days p { margin: 0; }
+  .registration, #rueckblick { scroll-margin-top: 135px; }
+  .registration { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); gap: clamp(24px, 5vw, 70px); margin-block: 70px; align-items: start; }
+  .booking-copy h2 { font-size: clamp(2rem, 3.5vw, 3.5rem); margin: 12px 0; letter-spacing: -.045em; }
+  .booking-copy a { color: inherit; text-underline-offset: 4px; font-weight: 750; }
+  dl { margin: 25px 0; }
+  dl div { border-top: 1px solid #c9d6cb; padding: 15px 0; }
+  dd { margin: 5px 0 0; font-weight: 600; }
+  #rueckblick { border-top: 2px solid #164f32; }
+  #rueckblick h2 { margin: 12px 0 20px; }
+  @media(max-width: 900px) {
+    .registration { grid-template-columns: minmax(0,1fr); margin-block: 48px; }
+    .camp-page .hero h1 { font-size: 2.7rem; }
+  }
+  @media(max-width: 720px) {
+    .lead, .days { grid-template-columns: minmax(0,1fr); }
+    .lead img { display: none; }
+    .camp-page .hero h1 { font-size: clamp(2.45rem, 10vw, 3.5rem); }
+    .camp-page .hero { padding-top: 26px; }
+    .camp-page .hero span { margin-top: 26px; }
+  }
+
 .shell{width:min(1120px,calc(100% - 48px));margin-inline:auto}.camp-page{background:#f5f7f4;color:var(--bsv-context-ink, #14251a);--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}.hero{padding:90px 0 120px;background:var(--bsv-green, #164f32);color:var(--bsv-on-dark, #ffffff);--bsv-context-accent:var(--bsv-accent-on-dark, #ffffff);--bsv-context-ink:var(--bsv-on-dark, #ffffff)}.hero a{color:var(--bsv-context-ink, var(--bsv-context-accent, var(--bsv-yellow, #f4d638)));text-decoration:none;font-weight:800;font-size:.78rem}.hero span{display:block;margin-top:50px;color:var(--bsv-context-ink, #a9cbb8);font-size:.68rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase}.hero h1{margin:14px 0 24px;font-size:clamp(3.2rem,6vw,5.8rem);line-height:.9;letter-spacing:-.05em}.hero em{color:var(--bsv-context-ink, var(--bsv-context-accent, var(--bsv-yellow, #f4d638)));font-family:Georgia,serif;font-weight:400}.hero p{max-width:760px;color:var(--bsv-context-ink, #d3e2d8);font-size:1.08rem;line-height:1.7}.intro{padding:78px 0 86px;display:grid;grid-template-columns:1.25fr .75fr;gap:70px}.intro h2,.facts-heading h2,.emotion h2,.thanks h2{font-size:clamp(2.4rem,4vw,4rem);letter-spacing:-.04em}.intro p,.facts-heading p,.emotion p,.thanks p{color:var(--bsv-context-ink, #5d6c62);line-height:1.8}.intro aside{padding:32px;background:#fff;--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}.intro h3{margin-top:0;color:var(--bsv-context-ink, var(--bsv-green, #164f32))}.intro li{margin:12px 0;color:var(--bsv-context-ink, #536158)}.facts{padding:0 0 95px}.facts-heading{display:grid;grid-template-columns:1fr 1fr;gap:55px;align-items:end;margin-bottom:30px}.facts-heading>span,.emotion-copy>span,.thanks>div:first-child>span{grid-column:1/-1;color:var(--bsv-context-ink, var(--bsv-green, #164f32));font-size:.68rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase}.facts-heading h2,.emotion h2,.thanks h2{margin:0}.facts-heading p{margin:0}.facts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.facts-grid article{min-height:235px;padding:28px;background:#fff;border-top:4px solid var(--bsv-green, #164f32);box-shadow:0 12px 32px rgb(9 47 32 / 7%);--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}.facts-grid article>strong{display:block;color:var(--bsv-context-ink, var(--bsv-green, #164f32));font-size:1.85rem}.facts-grid article>span{display:block;margin-top:10px;color:var(--bsv-context-ink, #273a2e);font-size:.69rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}.facts-grid article>p{margin:18px 0 0;color:var(--bsv-context-ink, #65736a);line-height:1.65}.facts-grid .battle{background:var(--bsv-green, #164f32);border-top-color:var(--bsv-yellow, #f4d638);--bsv-context-accent:var(--bsv-accent-on-dark, #ffffff);color:var(--bsv-on-dark, #ffffff);--bsv-context-ink:var(--bsv-on-dark, #ffffff)}.facts-grid .battle>strong{color:var(--bsv-context-ink, var(--bsv-context-accent, var(--bsv-yellow, #f4d638)))}.facts-grid .battle>span{color:var(--bsv-context-ink, #fff)}.facts-grid .battle>p{color:var(--bsv-context-ink, #d2e0d7)}.emotion{margin-bottom:95px;display:grid;grid-template-columns:1.2fr .8fr;background:#fff;box-shadow:0 14px 38px rgb(9 47 32 / 7%);--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}.emotion-copy{padding:40px 42px}.emotion-copy h2{margin:10px 0 18px}.finale{padding:38px;background:var(--bsv-green, #164f32);color:var(--bsv-on-dark, #ffffff);--bsv-context-accent:var(--bsv-accent-on-dark, #ffffff);--bsv-context-ink:var(--bsv-on-dark, #ffffff)}.finale>strong{display:block;margin-bottom:18px;color:var(--bsv-context-ink, var(--bsv-context-accent, var(--bsv-yellow, #f4d638)));font-size:1rem;text-transform:uppercase;letter-spacing:.06em}.finale p{margin:9px 0;color:var(--bsv-context-ink, #fff);font-size:1.15rem;font-weight:850}.finale b{display:block;margin-top:22px;color:var(--bsv-context-ink, #d2e0d7);line-height:1.5}.thanks{padding:0 0 105px}.thanks>div:first-child{margin-bottom:28px}.thanks h2{margin-top:10px}.thanks-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.thanks-grid article{padding:24px;background:#fff;border-left:4px solid var(--bsv-yellow, #f4d638);--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}.thanks-grid strong{display:block;color:var(--bsv-context-ink, var(--bsv-green, #164f32));font-size:1.05rem}.thanks-grid p{margin:8px 0 0;font-size:.86rem}@media(max-width:920px){.facts-grid,.thanks-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.emotion{grid-template-columns:1fr}}@media(max-width:760px){.intro,.facts-heading{grid-template-columns:1fr;gap:28px}.hero{padding:65px 0 100px}}@media(max-width:520px){.shell{width:min(100% - 30px,1120px)}.facts-grid,.thanks-grid{grid-template-columns:1fr}.emotion-copy,.finale{padding:28px 24px}}
 </style>

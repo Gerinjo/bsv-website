@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { goalkeeperCamp, jakoCamp } from '../src/data/camps.ts';
+import { campOptions, makeCampRequest } from '../src/utils/torwarttage.ts';
+import { upcomingYouthEvents } from '../src/utils/upcoming-youth-events.ts';
+
+const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
+
+test('both Easter camps remain visible on their shared start date and retire separately', () => {
+  const events = [{ id: jakoCamp.eventId, date: jakoCamp.isoDate, endDate: jakoCamp.endDate, source: { id: 'youth-events' } }];
+  const lineup = at => upcomingYouthEvents([jakoCamp, goalkeeperCamp], events, new Date(at)).map(camp => camp.id);
+  assert.deepEqual(lineup('2027-03-30T12:00Z'), ['torwartcamp', 'jako-fussballcamp']);
+  assert.deepEqual(lineup('2027-03-31T22:00Z'), ['jako-fussballcamp']);
+  assert.deepEqual(lineup('2027-04-02T22:00Z'), []);
+  assert.equal(goalkeeperCamp.hours, jakoCamp.hours);
+  assert.match(jakoCamp.registration, /^https:\/\/team\.jako\.com\/de-de\/team\/fussballcamp_bsv_nordstern_radolfzell\/extended_coupon_order\/$/);
+  assert.match(source('data/homeTournaments.ts'), /href: jakoCamp.href/);
+  assert.match(source('pages/erlebnis/jako-fussballcamp.astro'), /href=\{camp.registration\}/);
+});
+
+test('both menus use the same year-labelled events and the archived URL redirects', () => {
+  for (const path of ['data/navigation.ts', 'components/ErlebnisMegaEnhancer.astro']) {
+    assert.match(source(path), /experienceGroups\.map/);
+    assert.doesNotMatch(source(path), /Save & Play/i);
+  }
+  assert.match(source('pages/[...slug].astro'), /events\/torwartcamp'[\s\S]*?Astro\.redirect\(withBase\('\/erlebnis\/torwartcamp\/'/);
+  assert.match(source('data/erlebnis.ts'), /menuEvent\(goalkeeperCamp\.id\), menuEvent\(jakoCamp\.id\)/);
+});
+
+function form(days) {
+  const data = new FormData();
+  const values = {
+    days, firstName: 'Test', lastName: 'Kontakt', childName: 'Beispiel Kind', birthYear: '2017',
+    shirtSize: '152', shirtName: 'Stern', shirtNumber: '1', phone: '00000000',
+    email: 'test@example.invalid', consent: 'on', captchaToken: 'test', captchaAnswer: '7',
+  };
+  for (const [key,value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+test('the BSV form sends one contact request with the selected day or combined price', () => {
+  assert.deepEqual(campOptions.map(item => item.key), ['basic', 'top', 'both']);
+  for (const option of campOptions) {
+    const data = form(option.key);
+    data.set('price', '1');
+    data.set('topic', 'other');
+    const request = makeCampRequest(data);
+    assert.equal(request.topic, 'torwarttage-2027');
+    assert.equal(request.privacyAccepted, true);
+    assert.equal(request.captchaToken, 'test');
+    assert.ok(request.message.includes(option.name));
+    assert.ok(request.message.includes(option.date));
+    if (option.price === null) assert.match(request.message, /Unverbindliche Vormerkung/);
+    else assert.ok(request.message.includes(option.price + ' €'));
+    assert.equal(request.message.includes('109 €'), option.key === 'both');
+  }
+  const route = readFileSync(new URL('../supabase/setup/torwarttage-2027.sql', import.meta.url), 'utf8');
+  assert.match(route, /torwarttage-2027/);
+  assert.match(route, /goalkeeping/);
+  assert.match(route, /youth-leadership/);
+});
+
+test('a booking needs a valid selection, the parent contact and consent', () => {
+  assert.throws(() => makeCampRequest(form('invalid')));
+  for (const field of ['consent', 'firstName', 'childName', 'shirtNumber', 'phone']) {
+    const data = form('both');
+    data.delete(field);
+    assert.throws(() => makeCampRequest(data));
+  }
+});

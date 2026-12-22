@@ -31,7 +31,7 @@ import { withBase } from '../../utils/paths';
     <section class="overview shell">
       <div class="section-head">
         <div><span>Unsere Erlebnisse</span><h2>Bereich auswählen.</h2></div>
-        <p>Partnerlogos werden unverändert aus ihren Originalquellen dargestellt. Bei eigenen BSV-Events arbeiten wir mit eigenständigen Eventflächen und Bildern.</p>
+        <p>Wählt euer Camp oder Turnier aus. Dort findet ihr die Termine, Anmeldemöglichkeiten und Rückblicke.</p>
       </div>
 
       <div class="partner-grid">
@@ -63,8 +63,8 @@ import { withBase } from '../../utils/paths';
     </section>
 
     <section class="future shell">
-      <div><span>Immer in Bewegung</span><h2>Besondere Tage.<br />Eigene Geschichten.</h2></div>
-      <p>Ob Fußballcamp, Turnier, Aktionstag oder Benefit: Jeder Bereich bekommt seinen eigenen Platz für Termine, Informationen, Ansprechpartner und Rückblicke.</p>
+      <div><span>Weitere Turniere</span><h2>Allianz Juniors Cup</h2></div>
+      <p>Hier findet ihr die Turnierseiten für die <a href={withBase('/events/allianz-juniors-cup-d')}>D-Junioren</a> und die <a href={withBase('/events/allianz-juniors-cup-c')}>C-Juniorinnen</a>.</p>
     </section>
   </main>
 
@@ -72,6 +72,7 @@ import { withBase } from '../../utils/paths';
 </Layout>
 
 <style>
+  .future a { color: inherit; text-underline-offset: 3px; font-weight: 750; }
   :global(:root){--green:var(--bsv-green, #164f32);--dark:var(--bsv-background, #071f16);--yellow:var(--bsv-yellow, #f4d638);--ink:#14251a}
   .shell{width:min(1160px,calc(100% - 48px));margin-inline:auto}
   .experience-page{background:#f5f7f4;color:var(--bsv-context-ink, var(--ink));--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}

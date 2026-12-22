@@ -1,64 +1,24 @@
 ---
-import { erlebnisCooperations } from '../data/erlebnis';
+import { experienceGroups, type ErlebnisCooperation } from '../data/erlebnis';
 import { withBase } from '../utils/paths';
 
-const byId = (id: string) => erlebnisCooperations.find((item) => item.id === id)!;
-const skechers = byId('skechers-fussballschule');
-const porsche = byId('porsche-maedchencamp');
-const grundschulturnier = byId('buergerstiftung-grundschulturnier');
-const mcshape = byId('mcshape-radolfzell');
-const urmelCup = byId('urmel-bambini-spieltag');
-const girlsCup = byId('bodensee-indoor-girls-cup');
+const previewKinds: Record<string, string> = {
+  'porsche-maedchencamp': 'kickers',
+  'mcshape-radolfzell': 'mcshape',
+  'tag-des-maedchenfussballs': 'photo',
+  'urmel-bambini-spieltag': 'urmel-logo',
+};
 
-const logoPreview = (item: typeof skechers, nextEvent = '', nextTone = 'normal') => ({
+const logoPreview = (item: ErlebnisCooperation) => ({
   ...item,
-  previewSrc: item.logoSrc.startsWith('/') ? withBase(item.logoSrc) : item.logoSrc,
-  previewKind:
-    item.id === 'porsche-maedchencamp'
-      ? 'kickers'
-      : item.id === 'mcshape-radolfzell'
-        ? 'mcshape'
-        : 'logo',
+  previewSrc: withBase(item.logoSrc),
+  previewKind: previewKinds[item.id] ?? 'logo',
   previewBackground: item.logoBackground,
   previewLabel: item.id === 'porsche-maedchencamp' ? 'Porsche Fußballschule\nStuttgarter Kickers' : '',
-  nextEvent,
-  nextTone,
 });
 
-const menuGroups = [
-  {
-    title: 'Fußballcamps',
-    items: [
-      logoPreview(skechers, 'Sommerferien 2027'),
-      logoPreview(porsche, 'Herbstferien 2027'),
-      {
-        id: 'save-play-torwartcamp',
-        menuTitle: 'Save & Play Torwartcamp',
-        category: 'Torwarttraining & Feriencamp',
-        actionHref: '/erlebnis/torwartcamp',
-        accent: '#164f32',
-        previewSrc: '',
-        previewKind: 'label',
-        previewBackground: '#eef3ef',
-        previewLabel: 'SAVE & PLAY\nTORWARTCAMP',
-        date: '',
-        nextEvent: 'Ostern 2027',
-        nextTone: 'normal',
-        logoAlt: 'Save & Play Torwartcamp',
-      },
-    ],
-  },
-  {
-    title: 'Turniere & Aktionstage',
-    items: [logoPreview(girlsCup), logoPreview(urmelCup), logoPreview(grundschulturnier, 'Juli 2027')],
-  },
-  {
-    title: 'Benefits',
-    items: [logoPreview(mcshape)],
-  },
-];
-const previewItems = menuGroups.flatMap((group) => group.items);
-const firstItem = previewItems[0];
+const menuGroups = experienceGroups.map(group => ({ title: group.title, items: group.items.map(logoPreview) }));
+const firstItem = menuGroups[0].items[0];
 ---
 
 <template id="erlebnis-mega-template">
@@ -89,7 +49,6 @@ const firstItem = previewItems[0];
                 data-preview-date={item.date ?? ''}
                 data-preview-accent={item.accent}
                 data-preview-next={item.nextEvent ?? ''}
-                data-preview-next-tone={item.nextTone ?? 'normal'}
                 data-preview-alt={item.logoAlt ?? item.menuTitle}
               >
                 <span class="experience-link-copy">
@@ -119,7 +78,7 @@ const firstItem = previewItems[0];
         ) : null}
       </div>
       <div class="experience-preview-copy">
-        <span class="experience-next" data-preview-next data-tone={firstItem.nextTone} hidden={!firstItem.nextEvent}>
+        <span class="experience-next" data-preview-next hidden={!firstItem.nextEvent}>
           <b>Nächster Termin</b><strong>{firstItem.nextEvent}</strong>
         </span>
         <small data-preview-category>{firstItem.category}</small>
@@ -168,10 +127,8 @@ const firstItem = previewItems[0];
       date.hidden = !link.dataset.previewDate;
 
       const nextValue = link.dataset.previewNext ?? '';
-      const nextTone = link.dataset.previewNextTone ?? 'normal';
       const nextStrong = next.querySelector<HTMLElement>('strong');
       if (nextStrong) nextStrong.textContent = nextValue;
-      next.dataset.tone = nextTone;
       next.hidden = !nextValue;
 
       const src = link.dataset.previewSrc ?? '';
@@ -186,6 +143,7 @@ const firstItem = previewItems[0];
         image.src = src;
         image.alt = alt;
         image.decoding = 'async';
+        if (kind === 'photo') image.className = 'tdm-preview-image';
         media.append(image);
       }
 
@@ -216,6 +174,7 @@ const firstItem = previewItems[0];
 </script>
 
 <style>
+  :global(.mega-inner.erlebnis-mega .experience-preview-media[data-kind='photo']){padding:0!important;background:var(--bsv-green, #164f32)!important;overflow:hidden!important;--bsv-context-accent:var(--bsv-accent-on-dark, #ffffff);color:var(--bsv-on-dark, #ffffff);--bsv-context-ink:var(--bsv-on-dark, #ffffff)}:global(.mega-inner.erlebnis-mega .experience-preview-media[data-kind='photo'] img){width:100%;height:100%;object-fit:cover}:global(.mega-inner.erlebnis-mega .experience-preview-media[data-kind='photo'] img.tdm-preview-image){object-position:center bottom!important;transform:scale(1.32);transform-origin:center 160%}:global(.mega-inner.erlebnis-mega .experience-preview-media[data-kind='urmel-logo']){padding:16px 28px!important;background:#fff!important;--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}:global(.mega-inner.erlebnis-mega .experience-preview-media[data-kind='urmel-logo'] img){display:block;width:100%;height:100%;max-width:330px;max-height:145px;object-fit:contain}
   :global(.site-header .mega-inner.erlebnis-mega){grid-template-columns:270px minmax(0,1fr);gap:0;padding:0;overflow-x:hidden;overflow-y:auto;max-height:calc(100dvh - var(--site-header-height,134px) - 16px);border-top-color:var(--bsv-yellow, #f4d638);background:var(--bsv-soft, #f4f7f4);--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}
   :global(.mega-inner.erlebnis-mega .experience-intro){position:relative;overflow:hidden;padding:32px 27px;background:linear-gradient(145deg,var(--bsv-deep, #071f16),var(--bsv-green, #164f32));color:var(--bsv-on-dark, #ffffff);--bsv-context-accent:var(--bsv-accent-on-dark, #ffffff);--bsv-context-ink:var(--bsv-on-dark, #ffffff)}
   :global(.mega-inner.erlebnis-mega .experience-intro::before){content:'ERLEBNIS';position:absolute;left:-12px;bottom:-20px;color:rgb(255 255 255 / 4%);font-size:5.2rem;font-weight:950;letter-spacing:-.08em;transform:rotate(-90deg);transform-origin:left bottom}
@@ -260,8 +219,6 @@ const firstItem = previewItems[0];
   :global(.mega-inner.erlebnis-mega .experience-next){margin:-17px -20px 14px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bsv-yellow, #f4d638);color:var(--bsv-on-accent, #10251a);--bsv-context-accent:var(--bsv-on-accent, #10251a);--bsv-context-ink:var(--bsv-on-accent, #10251a)}
   :global(.mega-inner.erlebnis-mega .experience-next>b){font-size:.48rem;font-weight:950;letter-spacing:.1em;text-transform:uppercase}
   :global(.mega-inner.erlebnis-mega .experience-next>strong){color:var(--bsv-context-ink, var(--bsv-green-dark, #092f20))!important;font-size:.7rem;font-weight:950;text-align:right}
-  :global(.mega-inner.erlebnis-mega .experience-next[data-tone='urgent']){background:#ef2132;color:var(--bsv-context-ink, white);--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}
-  :global(.mega-inner.erlebnis-mega .experience-next[data-tone='urgent']>strong){color:var(--bsv-context-ink, white)!important}
   :global(.mega-inner.erlebnis-mega .experience-next[hidden]){display:none}
   @media(max-width:980px){
     :global(.site-header .mega-inner.erlebnis-mega){display:grid;grid-template-columns:1fr;padding:0!important}
