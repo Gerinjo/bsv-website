@@ -56,7 +56,7 @@ test('complete HTTP submission stores contact data through the real driver and p
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261105100858_event_roster_time_preferences.sql',import.meta.url),'utf8'));
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261222114047_limit_torwarttage_2027.sql',import.meta.url),'utf8'));
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261222120229_torwarttage_2027_waitlist.sql',import.meta.url),'utf8'));
-  await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261222195809_torwarttage_2027_remaining.sql',import.meta.url),'utf8'));
+  await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261222200119_torwarttage_2027_remaining.sql',import.meta.url),'utf8'));
   for (const role of ['anon', 'authenticated']) {
    const [access] = await sql`select
     has_table_privilege(${role}, 'public.torwarttage_2027_waitlist', 'select, insert, update, delete') as direct,
