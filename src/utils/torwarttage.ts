@@ -23,9 +23,10 @@ export const campOptions = [
   { key: 'both', name: 'BASIC + TOP', date: '30. und 31. März', ages: 'Beide Tage', rate: 'both' },
 ] as const;
 
-export type CampPlaces = { basic: boolean; top: boolean };
+type CampDay = 'basic' | 'top';
+export type CampPlaces = Record<CampDay, boolean> & { remaining?: Record<CampDay, number> };
 type CampChoice = typeof campOptions[number]['key'];
-type CampAllocations = Partial<Record<keyof CampPlaces, 'reserved' | 'waiting'>>;
+type CampAllocations = Partial<Record<CampDay, 'reserved' | 'waiting'>>;
 
 export const campEndpoint = import.meta.env?.PUBLIC_CONTACT_FORM_ENDPOINT
   || 'https://avbkhyptztqitlgqnajn.supabase.co/functions/v1/contact-request';
@@ -42,6 +43,18 @@ export function waitingLabel(places: CampPlaces, choice: CampChoice) {
   }
   const free = choice === 'both' ? places.basic && places.top : places[choice];
   return free ? '' : 'Ausgebucht · Warteliste';
+}
+
+export function remainingLabel(places: CampPlaces, choice: CampChoice) {
+  // A two-day booking uses one seat on each day, not a separate pool of places.
+  const counts = places.remaining;
+  if (!counts || waitingLabel(places, choice)) return '';
+  const values = choice === 'both' ? [counts.basic, counts.top] : [counts[choice]];
+  if (!values.every(n => Number.isInteger(n) && n >= 1 && n <= 10)) return '';
+  const count = Math.min(...values);
+  if (count === 10) return 'Alle 10 Plätze frei';
+  if (count === 1) return 'Nur noch 1 Platz frei';
+  return `Noch ${count} von 10 Plätzen frei`;
 }
 
 // Only a preview. The server allocates each day when the registration is saved.
@@ -132,7 +145,7 @@ export async function refreshCampPlaces(): Promise<CampPlaces | null> {
     const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
     const data = await response.json();
     if (response.ok && data.ok && typeof data.basic === 'boolean' && typeof data.top === 'boolean') {
-      places = { basic: data.basic, top: data.top };
+      places = { basic: data.basic, top: data.top, remaining: data.remaining };
     }
   } catch {
     // Registration stays available. The final allocation always comes from the database.

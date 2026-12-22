@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { goalkeeperCamp, jakoCamp } from '../src/data/camps.ts';
 import { keeperSchedules } from '../src/data/torwarttageSchedule.ts';
-import { campNotice, campOptions, campRates, campReceipt, campSelection, makeCampRequest, savedCampReceipt, waitingLabel } from '../src/utils/torwarttage.ts';
+import { campNotice, campOptions, campRates, campReceipt, campSelection, makeCampRequest, remainingLabel, savedCampReceipt, waitingLabel } from '../src/utils/torwarttage.ts';
 import { upcomingYouthEvents } from '../src/utils/upcoming-youth-events.ts';
 
 const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
@@ -153,6 +153,31 @@ test('the Torwarttage list each sold-out day and display the final allocation af
     assert.ok(receipt.includes(other.toUpperCase() + ' · Ein Platz'));
   }
   assert.doesNotMatch(campReceipt({ top: 'waiting' }), /reserviert|BASIC/);
+});
+
+test('the camp shows only bookable places and uses the smaller group for both days', () => {
+  const available = { basic: true, top: true };
+  for (const remaining of [{ basic: 8, top: 9 }, { basic: 9, top: 8 }]) {
+    const places = { ...available, remaining };
+    for (const day of ['basic', 'top']) {
+      assert.equal(remainingLabel(places, day), `Noch ${remaining[day]} von 10 Plätzen frei`);
+    }
+    assert.equal(remainingLabel(places, 'both'), 'Noch 8 von 10 Plätzen frei');
+  }
+  const last = { ...available, remaining: { basic: 10, top: 1 } };
+  assert.equal(remainingLabel(last, 'basic'), 'Alle 10 Plätze frei');
+  assert.equal(remainingLabel(last, 'both'), 'Nur noch 1 Platz frei');
+  const mixed = { basic: true, top: false, remaining: { basic: 4, top: 0 } };
+  assert.equal(remainingLabel(mixed, 'basic'), 'Noch 4 von 10 Plätzen frei');
+  assert.equal(remainingLabel(mixed, 'top'), '');
+  assert.equal(remainingLabel(mixed, 'both'), '');
+  assert.match(waitingLabel(mixed, 'both'), /TOP Warteliste/);
+  assert.equal(remainingLabel(available, 'basic'), '');
+  for (const invalid of [-1, 0, '5', 1.5, 11, null, undefined]) {
+    const invalidCounts = { ...available, remaining: { basic: invalid, top: 4 } };
+    assert.equal(remainingLabel(invalidCounts, 'basic'), '');
+    assert.equal(remainingLabel(invalidCounts, 'both'), '');
+  }
 });
 
 test('the registration page explains which days are payable without publishing bank details', () => {

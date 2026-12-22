@@ -26,8 +26,8 @@ const early = rates === earlyRates;
         <span>
           <strong>{option.name}</strong>
           <small>{option.date}<span class="divider"> · </span><span class="ages">{option.ages}</span></small>
-          <span class="sold-out" data-choice-status={option.key}></span>
         </span>
+        <span class="place-status" data-choice-status={option.key}></span>
         <span class="price">
           <b data-rate={option.rate}>{rates[option.rate]} €</b>
           <small data-early-only hidden={!early}>ab Januar {regularRates[option.rate]} €</small>
@@ -93,7 +93,7 @@ const early = rates === earlyRates;
 
 <script>
   import { formatGermanDate, parseGermanDate } from '../../supabase/functions/_shared/form-dates.mjs';
-  import { campNotice, campOptions, campRates, campSelection, earlyRates, makeCampRequest, refreshCampPlaces, savedCampReceipt, waitingLabel, watchCampRates, type CampPlaces } from '../utils/torwarttage';
+  import { campNotice, campOptions, campRates, campSelection, earlyRates, makeCampRequest, refreshCampPlaces, remainingLabel, savedCampReceipt, waitingLabel, watchCampRates, type CampPlaces } from '../utils/torwarttage';
   const form = document.querySelector<HTMLFormElement>('[data-keeper-form]');
   if (form) {
     const endpoint = form.dataset.endpoint!;
@@ -125,18 +125,29 @@ const early = rates === earlyRates;
       if (preview.waiting) voucher.checked = false;
       if (voucherHint.textContent !== preview.voucherHint) voucherHint.textContent = preview.voucherHint;
     };
+    let lastCheck = 0;
     const checkPlaces = async () => {
+      lastCheck = Date.now();
       places = await refreshCampPlaces();
       availability.textContent = places ? campNotice(places)
         : 'Wir prüfen die Plätze beim Absenden. Für ausgebuchte Tage kommt euer Kind auf die Warteliste.';
       for (const option of campOptions) {
         const label = form.querySelector<HTMLElement>(`[data-choice-status="${option.key}"]`)!;
-        label.textContent = places ? waitingLabel(places, option.key) : '';
+        const waiting = places ? waitingLabel(places, option.key) : '';
+        label.classList.toggle('sold-out', Boolean(waiting));
+        label.textContent = waiting || (places ? remainingLabel(places, option.key) : '');
       }
       if (signup) signup.textContent = places && !places.basic && !places.top
         ? 'Zur Warteliste ↓' : 'Jetzt beim BSV anmelden ↓';
       updateSelection();
     };
+    // Recheck on returning to an older form without clearing fields or refreshing the captcha.
+    const recheckPlaces = () => {
+      if (!document.hidden && !send.disabled && Date.now() - lastCheck >= 60_000) void checkPlaces();
+    };
+    document.addEventListener('visibilitychange', recheckPlaces);
+    window.addEventListener('pageshow', recheckPlaces);
+    form.addEventListener('focusin', recheckPlaces);
     const refresh = async () => {
       token.value = answer.value = '';
       reload.disabled = send.disabled = true;
@@ -239,16 +250,20 @@ const early = rates === earlyRates;
   input, button { font: inherit; }
   input:not([type=checkbox],[type=radio]) { box-sizing: border-box; padding: 11px 12px; width: 100%; font-size: 1rem; border: 1px solid #879c90; background: #fff; color: #132d20; min-width: 0; }
   input:is([type=checkbox],[type=radio]) { margin: 0; width: 19px; height: 19px; flex: none; accent-color: #164f32; }
-  .choice, .check { display: flex; gap: 12px; cursor: pointer; }
-  .check { align-items: flex-start; font-weight: 500; margin: 10px 0; }
+  .choice, .check { column-gap: 12px; cursor: pointer; }
+  .check { display: flex; align-items: flex-start; font-weight: 500; margin: 10px 0; }
   .capacity { font-size: .9rem; margin: -5px 0 14px; }
   .availability:not(:empty), .selection:not(:empty) {
     padding: 12px 14px; margin-bottom: 12px; background: #fff3cc; color: #543408;
     border-left: 4px solid #d38b0b; font-size: .88rem; font-weight: 750;
   }
-  .sold-out:not(:empty) {
-    display: block; margin-top: 4px; font-size: .82rem; font-weight: 850; color: #932a17;
+  .place-status:empty { display: none; }
+  .place-status {
+    grid-column: 2 / -1; justify-self: start; margin-top: 6px; padding: 3px 8px;
+    background: #e0f3e5; color: #12532c; border-radius: 4px;
+    font-size: .82rem; font-weight: 800; line-height: 1.4; text-wrap: balance;
   }
+  .place-status.sold-out { background: #fff0e3; color: #932a17; }
   .early-banner:not([hidden]) {
     display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 12px 16px;
     background: #164f32; color: white; font-size: 1rem; line-height: 1.4;
@@ -256,7 +271,10 @@ const early = rates === earlyRates;
   .early-banner svg { flex: none; color: #ffe16b; }
   .early-banner strong { font-weight: 850; }
   .early-banner time { white-space: nowrap; font-weight: 650; }
-  .choice { padding: 13px 15px; margin-bottom: 6px; align-items: center; border: 1px solid #cfdbd3; }
+  .choice {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+    padding: 13px 15px; margin-bottom: 6px; border: 1px solid #cfdbd3;
+  }
   .voucher {
     display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 14px;
     background: #f1f8f2; border: 1px solid #b6d2be; border-left: 4px solid #227043;
@@ -272,7 +290,7 @@ const early = rates === earlyRates;
   .note:not(:empty) { font-size: .86rem; padding-top: 6px; }
   .choice:has(:checked) { border-color: #164f32; background: #edf6ed; box-shadow: inset 3px 0 #164f32; }
   .choice small:not([hidden]) { display: block; font-size: .82rem; font-weight: 500; }
-  .price { margin-left: auto; white-space: nowrap; text-align: right; }
+  .price { grid-area: 1 / 3; white-space: nowrap; text-align: right; }
   .price b { font-size: 1rem; }
   [data-tariff="early"] .price b {
     display: inline-block; padding: 2px 9px; background: #ffe16b; color: #123822;
@@ -289,7 +307,7 @@ const early = rates === earlyRates;
   [role=status]:not(:empty) { white-space: pre-line; padding: 16px; margin-top: 15px; background: #eff5ec; font-weight: 750; }
   @media(max-width: 560px) {
     .fields { grid-template-columns: 1fr; }
-    .choice { padding: 10px; gap: 8px; }
+    .choice { padding: 10px; column-gap: 8px; }
     .early-banner:not([hidden]) { padding: 10px; font-size: .94rem; gap: 8px; }
     [data-tariff="early"] .price b { font-size: 1.12rem; }
   }

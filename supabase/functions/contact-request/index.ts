@@ -116,7 +116,10 @@ Deno.serve(async (request) => {
   if (request.method === 'GET' && new URL(request.url).searchParams.get('action') === keeperTopic) {
     const { data, error } = await supabase.rpc('get_torwarttage_2027_availability', { p_mode: getEmailRuntimeConfig().mode });
     if (error || !data) return json({ ok: false, message: 'Die Platzübersicht ist gerade nicht erreichbar.' }, 503, origin);
-    return json({ ok: true, basic: data.basic, top: data.top }, 200, origin);
+    return json({
+      ok: true, basic: data.basic, top: data.top,
+      remaining: { basic: data.remaining?.basic, top: data.remaining?.top },
+    }, 200, origin);
   }
 
   if (request.method === 'GET' && new URL(request.url).searchParams.get('action') === 'teams') {
