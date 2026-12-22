@@ -42,8 +42,8 @@ function form(days) {
 test('the Torwarttage early rate ends at midnight in Radolfzell for all three choices', () => {
   const cutoff = Date.parse('2026-12-31T23:00:00Z');
   for (const [now, prices, label] of [
-    [cutoff - 1, [70, 70, 100], 'Frühbucherpreis'],
-    [cutoff, [75, 75, 109], 'regulärer Preis'],
+    [cutoff - 1, [65, 65, 100], 'Frühbucherpreis'],
+    [cutoff, [70, 70, 109], 'regulärer Preis'],
   ]) {
     assert.deepEqual(campOptions.map(option => campRates(now)[option.rate]), prices);
     for (const [i, option] of campOptions.entries()) {

@@ -1,7 +1,7 @@
 // Midnight in Radolfzell, independent of the visitor's time zone.
 const regularFrom = Date.parse('2027-01-01T00:00:00+01:00');
-export const earlyRates = { single: 70, both: 100 } as const;
-export const regularRates = { single: 75, both: 109 } as const;
+export const earlyRates = { single: 65, both: 100 } as const;
+export const regularRates = { single: 70, both: 109 } as const;
 
 export function campRates(now = Date.now()) {
   return now < regularFrom ? earlyRates : regularRates;
