@@ -20,7 +20,7 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
           <a href={withBase('/erlebnis')}>← Alle Erlebnisse</a>
           <span>Torwartcamp · {camp.date}</span>
           <h1>Nordstern<br /><em>Torwarttage</em> 2027</h1>
-          <p>Flach ins Eck oder hoch unter die Latte? Trainiere mit Stefan Gastaudo und seinem Team jeweils von {camp.hours} auf dem BSV-Sportplatz in Radolfzell. Du kannst einen Tag mitmachen oder beide kombinieren.</p>
+          <p>Flach ins Eck oder hoch unter die Latte? Trainiere mit Stefan Gastaudo und seinem Team jeweils von {camp.hours} auf dem BSV-Sportplatz in Radolfzell. Pro Tag trainieren höchstens 10 Kinder. Du kannst einen Tag mitmachen oder beide kombinieren.</p>
           {!closed && <TorwarttagePrices />}
           <div class="actions">
             {!closed && <a class="sign-up" href="#anmeldung">Jetzt beim BSV anmelden ↓</a>}
@@ -35,12 +35,12 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
       <article>
         <time datetime={camp.isoDate}>Dienstag · {basic.date} 2027</time>
         <h2>{basic.name} <em>· {basic.ages}</em></h2>
-        <p>Wo stehst du, wenn der Ball aufs Tor kommt? Wir üben die Grundstellung, das Fangen und das sichere Abrollen.</p>
+        <p>Du übst, den Ball zu rollen, zu werfen und zu fangen. Danach geht es um flache und halbhohe Bälle und um das Eins gegen Eins.</p>
       </article>
       <article>
         <time datetime={camp.endDate}>Mittwoch · {top.date} 2027</time>
         <h2>{top.name} <em>· {top.ages}</em></h2>
-        <p>Du reagierst auf Schüsse aus kurzer Distanz und entscheidest im Eins gegen Eins, wann du dem Ball entgegengehst.</p>
+        <p>Nach einer kurzen Wiederholung der Grundlagen übst du, dich kraftvoll abzudrücken, hohe Bälle abzufangen und dich im Luftduell zu behaupten.</p>
       </article>
     </section>
 
@@ -48,7 +48,7 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
       <div class="booking-copy">
         <span>Nordstern Torwarttage 2027</span>
         <h2 id="registration-title">Deine Anmeldung</h2>
-        <p>BASIC und TOP kannst du einzeln oder zusammen buchen. Die Altersangaben helfen dir bei der Auswahl.</p>
+        <p>Für BASIC und TOP gibt es jeweils <strong>10 Plätze</strong>. Wer beide Tage bucht, belegt an jedem Tag einen Platz. Die Altersangaben helfen dir bei der Auswahl.</p>
         <dl>
           <div><dt>Sportplatz</dt><dd>BSV Nordstern Radolfzell<br />Schlesierstraße 43, 78315 Radolfzell</dd></div>
           <div><dt>Trainingszeiten</dt><dd>An beiden Tagen von {camp.hours}.</dd></div>

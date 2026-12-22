@@ -13,6 +13,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   <p>Bitte meldet jedes Kind einzeln an. Die Angaben mit * sind erforderlich.</p>
   <fieldset>
     <legend>Wann möchtet ihr dabei sein? *</legend>
+    <p class="capacity" aria-live="polite"><strong>Maximal 10 Kinder pro Tag.</strong> <span data-availability></span></p>
     <p class="early-banner" data-early-only hidden={!early}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
@@ -27,6 +28,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
           <strong>{option.name}</strong>
           <small>{option.date}<span class="divider"> · </span><span class="ages">{option.ages}</span></small>
         </span>
+        <span class="sold-out">Ausgebucht</span>
         <span class="price">
           <b data-rate={option.rate}>{rates[option.rate]} €</b>
           <small data-early-only hidden={!early}>ab Januar {regularRates[option.rate]} €</small>
@@ -85,9 +87,42 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
     const status = form.querySelector<HTMLElement>('[role="status"]')!;
     const send = form.querySelector<HTMLButtonElement>('.send')!;
     const reload = form.querySelector<HTMLButtonElement>('.reload')!;
+    const availability = form.querySelector<HTMLElement>('[data-availability]')!;
+    const checkPlaces = async () => {
+      const url = new URL(endpoint, location.href);
+      url.searchParams.set('action', 'torwarttage-2027');
+      try {
+        const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+        const places = await response.json();
+        if (!response.ok || !places.ok || typeof places.basic !== 'boolean' || typeof places.top !== 'boolean') throw new Error();
+        const { basic, top } = places;
+        for (const input of form.querySelectorAll<HTMLInputElement>('[name=days]')) {
+          input.disabled = !(input.value === 'both' ? basic && top : places[input.value]);
+          if (input.disabled) input.checked = false;
+        }
+        availability.textContent = basic && top ? '' : !basic && !top
+          ? 'Beide Tage sind ausgebucht.'
+          : `Nur noch ${basic ? 'BASIC' : 'TOP'} ist buchbar.`;
+        const full = !basic && !top;
+        form.toggleAttribute('data-full', full);
+        form.querySelectorAll('fieldset:not(:first-of-type)').forEach(section => {
+          section.hidden = section.disabled = full;
+        });
+        if (full) {
+          const link = document.querySelector('.camp-page .sign-up');
+          if (link) link.textContent = 'Beide Tage ausgebucht ↓';
+        }
+        return !full;
+      } catch {
+        // The database enforces the same limit even if the availability request fails.
+        availability.textContent = 'Wir prüfen die Verfügbarkeit beim Absenden.';
+        return true;
+      }
+    };
     const refresh = async () => {
       token.value = answer.value = '';
       reload.disabled = send.disabled = true;
+      if (!await checkPlaces()) return;
       challenge.textContent = 'Spamschutz wird geladen …';
       try {
         const response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
@@ -185,6 +220,12 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   input:is([type=checkbox],[type=radio]) { margin: 0; width: 19px; height: 19px; flex: none; accent-color: #164f32; }
   .choice, .check { display: flex; gap: 12px; cursor: pointer; }
   .check { align-items: flex-start; font-weight: 500; margin: 10px 0; }
+  .capacity { font-size: .9rem; margin: -5px 0 14px; }
+  .choice .sold-out, .choice:has(:disabled) .price, form[data-full] .early-banner:not([hidden]) { display: none; }
+  .choice:has(:disabled) { background: #f3f5f3; color: #53665b; cursor: default; }
+  .choice:has(:disabled) .sold-out {
+    display: block; margin-left: auto; font-size: .8rem; font-weight: 850; color: #96251d;
+  }
   .early-banner:not([hidden]) {
     display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 12px 16px;
     background: #164f32; color: white; font-size: 1rem; line-height: 1.4;

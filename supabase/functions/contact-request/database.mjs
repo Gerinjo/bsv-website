@@ -22,6 +22,14 @@ export function withContactDatabase(rest, connect) {
   return {
     rpc(name, args) {
       return recover(rest.rpc(name, args), async sql => {
+        if (name === 'get_torwarttage_2027_availability') {
+          const rows = await sql`select public.get_torwarttage_2027_availability(${args.p_mode}) as data`;
+          return rows[0]?.data ?? null;
+        }
+        if (name === 'submit_torwarttage_2027') {
+          const rows = await sql`select public.submit_torwarttage_2027(${sql.json(args.p_contact)}::jsonb, ${args.p_days}, ${args.p_mode}) as data`;
+          return rows[0]?.data ?? null;
+        }
         if (name === 'submit_event_registration') {
           const rows = await sql`select public.submit_event_registration(${sql.json(args.p_contact)}::jsonb, ${args.p_club_name}, ${sql.json(args.p_teams)}::jsonb, ${args.p_mode}) as data`;
           return rows[0]?.data ?? null;

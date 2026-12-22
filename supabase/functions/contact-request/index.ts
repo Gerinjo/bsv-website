@@ -14,6 +14,13 @@ import { URMEL_EVENT } from '../_shared/urmel-event.mjs';
 import { getBambiniRouting, BAMBINI_SUCCESS_MESSAGE, prepareBambiniRegistration } from './bambini-registration.mjs';
 import { TOURNAMENT_NOTIFICATION_RECIPIENT, buildTournamentNotification, deliverTournamentNotification } from '../_shared/tournament-notification.mjs';
 
+const keeperTopic = 'torwarttage-2027';
+const keeperChoices = new Map([
+  ['Auswahl: BASIC · 30. März 2027', 'basic'],
+  ['Auswahl: TOP · 31. März 2027', 'top'],
+  ['Auswahl: BASIC + TOP · 30. und 31. März 2027', 'both'],
+]);
+
 const registrationEvents = [BAMBINI_EVENT, URMEL_EVENT];
 const getRegistrationEvent = (topic: string) => registrationEvents.find((event) => event.topic === topic);
 
@@ -102,6 +109,12 @@ Deno.serve(async (request) => {
     return json({ ok: false, message: 'Das Kontaktformular ist momentan nicht verfügbar.' }, 500, origin);
   }
 
+  if (request.method === 'GET' && new URL(request.url).searchParams.get('action') === keeperTopic) {
+    const { data, error } = await supabase.rpc('get_torwarttage_2027_availability', { p_mode: getEmailRuntimeConfig().mode });
+    if (error || !data) return json({ ok: false, message: 'Die Platzübersicht ist gerade nicht erreichbar.' }, 503, origin);
+    return json({ ok: true, basic: data.basic, top: data.top }, 200, origin);
+  }
+
   if (request.method === 'GET' && new URL(request.url).searchParams.get('action') === 'teams') {
     const eventTopic = new URL(request.url).searchParams.get('event') ?? '';
     if (![GIRLS_CUP_EVENT, ...registrationEvents].some(event => event.topic === eventTopic)) return json({ ok: false, message: 'Veranstaltung nicht gefunden.' }, 404, origin);
@@ -166,6 +179,11 @@ Deno.serve(async (request) => {
   if (girlsRegistration?.error) return json({ ok: false, message: girlsRegistration.error }, 422, origin);
   let teamRegistration = bambini ?? girlsRegistration;
   const message = teamRegistration?.message ?? text(body.message, 5000);
+  // The published form already sends the selected dates in the second line.
+  const keeperDays = topic === keeperTopic ? keeperChoices.get(message.split('\n', 2)[1]?.trim()) : undefined;
+  if (topic === keeperTopic && !keeperDays) {
+    return json({ ok: false, message: 'Bitte wählt einen oder beide Camptage aus.' }, 422, origin);
+  }
   const captchaToken = text(body.captchaToken, 80);
   const captchaAnswer = typeof body.captchaAnswer === 'number'
     ? body.captchaAnswer
@@ -245,7 +263,13 @@ Deno.serve(async (request) => {
         p_contact: contactValues, p_club_name: clubName, p_mode: emailConfig.mode,
         p_teams: girlsRegistration ? body.teams : [{ division: 'Bambini', count: bambini.teamCount }],
       })
-    : await supabase.from('contact_anfragen').insert(contactValues).select('id').single();
+    : keeperDays
+      ? await supabase.rpc('submit_torwarttage_2027', { p_contact: contactValues, p_days: keeperDays, p_mode: emailConfig.mode })
+      : await supabase.from('contact_anfragen').insert(contactValues).select('id').single();
+  if (keeperDays && insertError?.code === 'P0001' && insertError.message?.startsWith('TORWARTTAGE_FULL:')) {
+    const day = insertError.message.endsWith(':basic') ? 'BASIC' : 'TOP';
+    return json({ ok: false, saved: false, message: `${day} ist inzwischen ausgebucht. Eure Anmeldung wurde nicht gespeichert.` }, 409, origin);
+  }
   if (insertError?.code === 'P0001' && insertError.message?.startsWith('EVENT_FULL:')) {
     return json({ ok: false, saved: false, message: `Bei den ${insertError.message.slice('EVENT_FULL:'.length)} sind die Turnier- und Wartelistenplätze für die gewählte Teamanzahl bereits belegt. Bitte reduziert die Teamanzahl oder wählt eine andere Altersklasse.` }, 409, origin);
   }
