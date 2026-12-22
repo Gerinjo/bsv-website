@@ -1,10 +1,13 @@
 ---
+import { erlebnisCooperations } from '../data/erlebnis';
+import { optimizedImageUrl } from '../utils/optimized-images.mjs';
 import { withBase } from '../utils/paths';
 
 const shopHref = withBase('/shop');
 const skechersHref = withBase('/erlebnis/skechers-fussballschule');
 const mcshapeHref = withBase('/erlebnis/mcshape-radolfzell');
-const girlsCampHref = withBase('/erlebnis/porsche-maedchenfussballcamp');
+const girlsCamp = erlebnisCooperations.find((item) => item.id === 'porsche-maedchencamp')!;
+const girlsCampHref = withBase(girlsCamp.actionHref);
 const primarySchoolTournamentHref = withBase('/erlebnis/buergerstiftung-grundschulturnier');
 const trainerHref = withBase('/jugend/trainer-gesucht');
 const jakoLogoImage = withBase('/images/shop/jako-logo.jpg');
@@ -12,7 +15,8 @@ const skechersLogo = withBase('/images/partners/skechers-fussballschule-logo-whi
 const mcshapeLogo = withBase('/images/partners/MCShape-Logo-2023-v3.png');
 const primarySchoolTournamentImage = withBase('/images/events/grundschulturnier/2026/gst-2026-024.webp');
 const trainerImage = withBase('/images/home/trainer-gesucht.webp');
-const porscheCampImage = 'https://fussballschule.stuttgarter-kickers.de/uploads/marketing_photo/photo/24/xlarge_Foto_28.10.23__11_30_10.jpg';
+const campImage = withBase('/images/events/porsche-maedchenfussballcamp/2026/01-am-ball.webp');
+const porscheCampImage = import.meta.env.PROD ? optimizedImageUrl(campImage, 900) : campImage;
 ---
 
 <template id="home-promo-template">
@@ -34,12 +38,12 @@ const porscheCampImage = 'https://fussballschule.stuttgarter-kickers.de/uploads/
     <span class="promo-index">02</span>
     <div class="home-promo-visual is-photo event-photo">
       <img src={porscheCampImage} alt="Teilnehmerinnen beim Porsche Mädchenfußballcamp" decoding="async" />
-      <span class="event-date">26.10.2026 – 28.10.2026</span>
+      <span class="event-date">{girlsCamp.date}</span>
     </div>
     <div class="promo-copy">
       <small>Herbstferien · Mädchenfußball</small>
       <h2>Porsche Mädchenfußballcamp.</h2>
-      <p>Drei Camptage mit Training, Ausstattung und jeder Menge Fußball.</p>
+      <p>Drei Tage Hallenfußball mit den Stuttgarter Kickers für Mädchen von 6 bis 14 Jahren.</p>
       <strong>Camp entdecken <b>↗</b></strong>
     </div>
   </a>
@@ -215,7 +219,7 @@ const porscheCampImage = 'https://fussballschule.stuttgarter-kickers.de/uploads/
   :global(.mcshape-visual){padding:16px;background:#000;--bsv-context-accent:var(--bsv-accent-on-dark, #ffffff);color:var(--bsv-on-dark, #ffffff);--bsv-context-ink:var(--bsv-on-dark, #ffffff)}
   :global(.mcshape-visual img){max-width:70%;max-height:84px}
   :global(.home-promo-badge){position:absolute;left:12px;bottom:10px;padding:5px 7px;background:var(--bsv-yellow, #f4d638);color:var(--bsv-on-accent, #10251a);font-size:.52rem;font-weight:950;letter-spacing:.055em;text-transform:uppercase;--bsv-context-accent:var(--bsv-on-accent, #10251a);--bsv-context-ink:var(--bsv-on-accent, #10251a)}
-  :global(.event-photo img){object-position:center 48%}
+  :global(.event-photo img){object-position:center 38%;filter:brightness(1.12)}
   :global(.event-photo::after){content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgb(0 0 0 / 8%) 25%,rgb(0 0 0 / 58%) 100%);pointer-events:none}
   :global(.event-focus){position:absolute;z-index:2;left:12px;top:11px;padding:5px 7px;background:#009fe3;color:var(--bsv-context-ink, #fff);font-size:.52rem;font-weight:950;letter-spacing:.07em;text-transform:uppercase;--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}
   :global(.event-date){position:absolute;z-index:2;left:12px;bottom:10px;padding:5px 7px;background:#fff;color:var(--bsv-context-ink, #006f9f);font-size:.52rem;font-weight:950;letter-spacing:.055em;text-transform:uppercase;--bsv-context-accent:var(--bsv-accent-on-light, #164f32);--bsv-context-ink:initial}

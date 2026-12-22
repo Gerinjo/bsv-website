@@ -62,9 +62,9 @@ export const erlebnisCooperations: ErlebnisCooperation[] = [
   },
   {
     id: 'porsche-maedchencamp', partner: 'Porsche Fußballschule · Stuttgarter Kickers', title: 'Mädchenfußballcamp beim BSV Nordstern.', menuTitle: 'Porsche Mädchenfußballcamp', category: 'Mädchenfußball & Feriencamp',
-    summary: 'Das Hallencamp verbindet qualifiziertes, altersgerechtes Training mit gemeinsamen Erlebnissen. Willkommen sind fußballbegeisterte Mädchen – unabhängig davon, ob sie bereits im Verein spielen.',
+    summary: 'In den Herbstferien 2027 trainieren Mädchen von 6 bis 14 Jahren drei Tage lang mit den Stuttgarter Kickers in Radolfzell. Auch ohne Verein könnt ihr mitmachen.',
     facts: ['Für Mädchen von 6 bis 14 Jahren','Zwei Trainingseinheiten pro Camptag','Ausstattung und Verpflegung inklusive'], actionLabel: 'Mehr zur Kooperation', actionHref: '/erlebnis/porsche-maedchenfussballcamp', external: false, accent: '#009fe3', symbol: '★',
-    logoSrc: 'https://fussballschule.stuttgarter-kickers.de/uploads/host/logo/1/square_regular_logo_original.png', logoAlt: 'Stuttgarter Kickers', logoBackground: '#ffffff', logoLabel: 'Porsche Fußballschule · Stuttgarter Kickers', date: '26.10.2026 – 28.10.2026',
+    logoSrc: 'https://fussballschule.stuttgarter-kickers.de/uploads/host/logo/1/square_regular_logo_original.png', logoAlt: 'Stuttgarter Kickers', logoBackground: '#ffffff', logoLabel: 'Porsche Fußballschule · Stuttgarter Kickers', date: '02.11.2027 – 04.11.2027',
   },
   {
     id: 'buergerstiftung-grundschulturnier', partner: 'Bürgerstiftung Radolfzell', title: 'Gemeinsam für das Zeller Grundschulturnier.', menuTitle: 'Bürgerstiftung Radolfzell · Grundschulturnier', category: 'Schule, Bewegung & Gemeinschaft',
