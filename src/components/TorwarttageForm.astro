@@ -1,25 +1,38 @@
 ---
 import { withBase } from '../utils/paths';
-import { campOptions, campRates, earlyRates } from '../utils/torwarttage';
+import { campOptions, campRates, earlyRates, regularRates } from '../utils/torwarttage';
 
 const rates = campRates();
+const early = rates === earlyRates;
 
 const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   || 'https://avbkhyptztqitlgqnajn.supabase.co/functions/v1/contact-request';
 ---
 
-<form data-keeper-form data-endpoint={endpoint} data-tariff={rates === earlyRates ? 'early' : 'regular'}>
+<form data-keeper-form data-endpoint={endpoint} data-tariff={early ? 'early' : 'regular'}>
   <p>Bitte meldet jedes Kind einzeln an. Die Angaben mit * sind erforderlich.</p>
   <fieldset>
     <legend>Wann möchtet ihr dabei sein? *</legend>
+    <p class="early-banner" data-early-only hidden={!early}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
+      <span><strong>Frühbucherpreise</strong> <time datetime="2026-12-31">bis 31.12.2026</time></span>
+    </p>
     {campOptions.map(option => (
       <label class="choice">
         <input type="radio" name="days" value={option.key} required />
-        <span><strong>{option.name}</strong><small>{option.date} · {option.ages}</small></span>
-        <b data-rate={option.rate}>{rates[option.rate]} €</b>
+        <span>
+          <strong>{option.name}</strong>
+          <small>{option.date}<span class="divider"> · </span><span class="ages">{option.ages}</span></small>
+        </span>
+        <span class="price">
+          <b data-rate={option.rate}>{rates[option.rate]} €</b>
+          <small data-early-only hidden={!early}>ab Januar {regularRates[option.rate]} €</small>
+        </span>
       </label>
     ))}
-    <p class="note" data-early-note hidden={rates !== earlyRates}>Die Frühbucherpreise gelten für Anmeldungen bis einschließlich 31.12.2026.</p>
     <p class="note" aria-live="polite" data-rate-change></p>
   </fieldset>
   <fieldset>
@@ -96,7 +109,9 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
       if (form.dataset.tariff === tariff) return;
 
       form.dataset.tariff = tariff;
-      form.querySelector<HTMLElement>('[data-early-note]')!.hidden = !early;
+      for (const offer of form.querySelectorAll<HTMLElement>('[data-early-only]')) {
+        offer.hidden = !early;
+      }
       for (const price of form.querySelectorAll<HTMLElement>('[data-rate]')) {
         price.textContent = `${rates[price.dataset.rate as keyof typeof rates]} €`;
       }
@@ -170,11 +185,24 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   input:is([type=checkbox],[type=radio]) { margin: 0; width: 19px; height: 19px; flex: none; accent-color: #164f32; }
   .choice, .check { display: flex; gap: 12px; cursor: pointer; }
   .check { align-items: flex-start; font-weight: 500; margin: 10px 0; }
+  .early-banner:not([hidden]) {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 12px 16px;
+    background: #164f32; color: white; font-size: 1rem; line-height: 1.4;
+  }
+  .early-banner svg { flex: none; color: #ffe16b; }
+  .early-banner strong { font-weight: 850; }
+  .early-banner time { white-space: nowrap; font-weight: 650; }
   .choice { padding: 13px 15px; margin-bottom: 6px; align-items: center; border: 1px solid #cfdbd3; }
   .note:not(:empty) { font-size: .86rem; padding-top: 6px; }
   .choice:has(:checked) { border-color: #164f32; background: #edf6ed; box-shadow: inset 3px 0 #164f32; }
-  .choice b { margin-left: auto; font-size: 1rem; white-space: nowrap; }
-  .choice small { display: block; font-size: .82rem; font-weight: 500; }
+  .choice small:not([hidden]) { display: block; font-size: .82rem; font-weight: 500; }
+  .price { margin-left: auto; white-space: nowrap; text-align: right; }
+  .price b { font-size: 1rem; }
+  [data-tariff="early"] .price b {
+    display: inline-block; padding: 2px 9px; background: #ffe16b; color: #123822;
+    font-size: 1.25rem; font-weight: 900; line-height: 1.35; border-radius: 3px;
+  }
+  .price small:not([hidden]) { margin-top: 3px; color: #50665a; font-size: .76rem; }
   .captcha { margin: 22px 0; display: flex; align-items: end; gap: 14px; flex-wrap: wrap; }
   button { cursor: pointer; color: inherit; font-size: .9rem; font-weight: 800; border: 0; }
   .reload { padding: 12px 0; background: none; text-decoration: underline; }
@@ -186,6 +214,11 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   @media(max-width: 560px) {
     .fields { grid-template-columns: 1fr; }
     .choice { padding: 10px; gap: 8px; }
-    .choice b { font-size: .88rem; }
+    .early-banner:not([hidden]) { padding: 10px; font-size: .94rem; gap: 8px; }
+    [data-tariff="early"] .price b { font-size: 1.12rem; }
+  }
+  @media(max-width: 425px) {
+    .choice .divider { display: none; }
+    .choice .ages { display: block; }
   }
 </style>
