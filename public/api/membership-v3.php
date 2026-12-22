@@ -286,6 +286,9 @@ if ($length($bankName) < 2 || !preg_match('/^[A-Z0-9]{8}([A-Z0-9]{3})?$/', $bic)
 if (!$accepted('sepaAccepted') || !$accepted('contributionAccepted') || !$accepted('statutesAccepted') || !$accepted('privacyAccepted')) {
     $fail('Bitte bestätige SEPA-Mandat, Beitragsordnung, Satzung und Datenschutz.');
 }
+if ($isYouthFootball && !$accepted('youthCommitmentAccepted')) {
+    $fail('Bitte bestätige die Erwartungen der Fußballjugend zur Teilnahme an Training und Spielen und zur Mithilfe der Eltern.');
+}
 
 $signingPlace = $value('signingPlace');
 $signingDate = $value('signingDate');
@@ -666,7 +669,7 @@ $registrationLabels = array(
 $applicationData = array();
 foreach (array_keys($fieldLimits) as $field) $applicationData[$field] = $value($field);
 foreach (array('sepaAccepted', 'contributionAccepted', 'statutesAccepted', 'privacyAccepted',
-    'emailGeneralInfoAccepted', 'emailNewsletterAccepted', 'playerDataAccepted', 'marketingAccepted') as $field) {
+    'emailGeneralInfoAccepted', 'emailNewsletterAccepted', 'playerDataAccepted', 'marketingAccepted', 'youthCommitmentAccepted') as $field) {
     $applicationData[$field] = $accepted($field);
 }
 $applicationData = array_merge($applicationData, array(
@@ -870,6 +873,7 @@ $emailConsentSummary =
 
 $checkboxSummary =
     "Unterstützung im Verein angeboten: " . $yesNo($value('supportWilling') === 'yes') . "\n" .
+    ($isYouthFootball ? "Erwartungen der Fußballjugend zu Teilnahme und Elternhilfe bestätigt: " . $yesNo($applicationData['youthCommitmentAccepted']) . "\n" : '') .
     "SEPA-Lastschriftmandat bestätigt: " . $yesNo($accepted('sepaAccepted')) . "\n" .
     "Beitragsordnung gelesen und akzeptiert: " . $yesNo($accepted('contributionAccepted')) . "\n" .
     "Vereinssatzung gelesen und akzeptiert: " . $yesNo($accepted('statutesAccepted')) . "\n" .

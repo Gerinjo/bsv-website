@@ -1,0 +1,67 @@
+<dialog id="youth-commitment-dialog" aria-labelledby="youth-commitment-title">
+  <form method="dialog">
+    <div class="content">
+      <button class="close" type="submit" value="cancel" data-youth-cancel aria-label="Zurück zum Antrag">×</button>
+      <p class="eyebrow">Fußball Jugend</p>
+      <h2 id="youth-commitment-title" tabindex="-1" autofocus>Willkommen beim BSV Nordstern!</h2>
+      <p>Wir freuen uns über jedes neue Mitglied! Damit sich alle im Team aufeinander verlassen können, zählen wir auf euch als Familie.</p>
+
+      <h3>Regelmäßig trainieren und spielen</h3>
+      <p>Der BSV stellt für jede Mannschaft ein Trainerteam. Damit es planen kann, erwarten wir, dass jedes Kind regelmäßig zum Training und zu den Spielen kommt. In mehreren Mannschaften gibt es Wartelisten. Ein selten genutzter Kaderplatz fehlt einem Kind, das gerne regelmäßig mitspielen würde.</p>
+
+      <h3>Heimspieltage gemeinsam gestalten</h3>
+      <p>Bei Heimspieltagen in der Halle und auf dem BSV-Sportplatz zählen wir auf die Mithilfe jedes Elternteils. Helft bei der Planung, übernehmt eine Schicht im Verkauf, spendet einen Kuchen oder packt beim Auf- und Abbau mit an. Melden sich zu wenige Freiwillige, kann die Jugendleitung Eltern direkt einteilen.</p>
+
+      <h3>Wenn es mal schwierig wird</h3>
+      <p>Wenn etwas dazwischenkommt, sprecht uns bitte frühzeitig an. Gemeinsam suchen wir eine Lösung. Lehnen Kinder die Teilnahme oder Eltern die Mithilfe wiederholt ab, kann die Jugendleitung nach einem klärenden Gespräch den Kaderplatz an ein anderes Kind vergeben.</p>
+    </div>
+    <div class="confirmation">
+      <p>Mit dem Absenden bestätigst du, dass du diese Erwartungen kennst und mitträgst.</p>
+      <div class="actions">
+        <button type="submit" value="cancel" data-youth-cancel>Zurück zum Antrag</button>
+        <button type="submit" value="accepted" data-youth-confirm>Bestätigen und absenden</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<style>
+  :global(html:has(#youth-commitment-dialog[open])) { overflow: hidden; }
+  dialog {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: min(660px, calc(100% - 28px));
+    max-width: none;
+    max-height: calc(100dvh - 28px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    border: 0;
+    border-top: 6px solid var(--bsv-yellow, #f4d638);
+    border-radius: 14px;
+    background: white;
+    color: #354e40;
+    box-shadow: 0 24px 90px rgb(0 0 0 / 30%);
+    --inset: clamp(18px, 4vw, 32px);
+  }
+  dialog::backdrop { background: rgb(3 25 16 / 72%); backdrop-filter: blur(4px); }
+  .content { position: relative; padding: 26px var(--inset) 22px; }
+  p { margin: 0; font-size: .94rem; line-height: 1.55; }
+  .eyebrow { color: var(--bsv-green, #164f32); font-size: .73rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
+  h2 { margin: 10px 0 12px; color: var(--bsv-green-dark, #092f20); font-family: Georgia, serif; font-size: clamp(1.65rem, 5vw, 2.1rem); line-height: 1.1; letter-spacing: -.025em; }
+  h3 { margin: 20px 0 5px; font-size: 1.05rem; line-height: 1.3; color: var(--bsv-green, #164f32); }
+  .confirmation { padding: 18px var(--inset) 22px; background: #eff5ec; }
+  .confirmation p { color: var(--bsv-green-dark, #092f20); font-size: .88rem; font-weight: 650; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  button { min-height: 44px; padding: 10px 16px; border: 0; border-radius: 5px; background: white; color: var(--bsv-green, #164f32); font: inherit; font-size: .86rem; font-weight: 800; cursor: pointer; }
+  .close { position: absolute; top: 10px; right: 10px; width: 44px; padding: 0; border-radius: 50%; background: #eff5ec; font-size: 1.75rem; line-height: 1; font-weight: 400; }
+  [data-youth-confirm] { background: var(--bsv-green, #164f32); color: var(--bsv-on-dark, white); }
+  button:hover { background: var(--bsv-yellow, #f4d638); color: var(--bsv-on-accent, #10251a); }
+  button:focus-visible { outline: 3px solid var(--bsv-green, #164f32); outline-offset: 3px; }
+  @media (max-width: 560px) {
+    .actions button { width: 100%; }
+  }
+</style>

@@ -312,6 +312,9 @@ function bsvBuildMembershipPdf($data, $signaturePng)
     $pdf->check('Ich habe die Beitragsordnung gelesen und akzeptiert.', $yes('contributionAccepted'));
     $pdf->check('Ich habe die Vereinssatzung gelesen und akzeptiert.', $yes('statutesAccepted'));
     $pdf->check('Ich habe die Datenschutzerklärung gelesen und stimme der Verarbeitung meiner Angaben zur Bearbeitung des Mitgliedsantrags zu.', $yes('privacyAccepted'));
+    if ($yes('isYouthFootball')) {
+        $pdf->check('Ich trage die Erwartungen der Fußballjugend mit. Dazu gehören die regelmäßige Teilnahme an Training und Spielen sowie die Mithilfe der Eltern.', $yes('youthCommitmentAccepted'));
+    }
     $pdf->check('Ich möchte allgemeine Vereinsinformationen per E-Mail erhalten, zum Beispiel Einladungen zur Jugendvollversammlung oder Mitgliederversammlung sowie wichtige organisatorische Mitteilungen.', $yes('emailGeneralInfoAccepted'));
     $pdf->check('Ich möchte den Newsletter und die Vereinszeitschrift digital per E-Mail erhalten.', $yes('emailNewsletterAccepted'));
     $pdf->check('Ich willige in die Verarbeitung der Spielberichtsdaten für DFBnet und FUSSBALL.DE ein.', $yes('playerDataAccepted'), $yes('isFootball'));

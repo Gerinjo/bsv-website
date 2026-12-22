@@ -7,6 +7,8 @@ const endpoint = form.action;
 const status = document.querySelector('#form-status');
 const submitButton = form.querySelector('button[type="submit"]');
 const resultDialog = createMembershipResultDialog();
+const youthDialog = document.querySelector('#youth-commitment-dialog');
+const youthConfirm = youthDialog.querySelector('[data-youth-confirm]');
 const contributionAccepted = form.querySelector('input[name="contributionAccepted"]');
 const statutesAccepted = form.querySelector('input[name="statutesAccepted"]');
 const membershipRequirement = document.querySelector('#membership-requirement');
@@ -380,9 +382,19 @@ const createCaptcha = async ({ reportErrors = true } = {}) => {
   }
 };
 
+const confirmYouthCommitment = async (combined) => {
+  youthConfirm.textContent = combined ? 'Bestätigen und beide Anträge absenden' : 'Bestätigen und absenden';
+  // Escape leaves the previous return value intact, so each attempt starts unconfirmed.
+  youthDialog.returnValue = '';
+  youthDialog.showModal();
+  youthDialog.scrollTop = 0;
+  await new Promise(resolve => youthDialog.addEventListener('close', resolve, { once: true }));
+  return youthDialog.returnValue === 'accepted';
+};
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (formIsSending) return;
+  if (formIsSending || youthDialog.open) return;
   updateDepartment();
   updateIdentityProof();
   updateInternational();
@@ -407,12 +419,19 @@ form.addEventListener('submit', async (event) => {
     return;
   }
 
+  const foerdervereinRequested = foerdervereinMembership.checked;
+  const isYouthFootball = selectedDepartment() === 'youth-football';
+  if (isYouthFootball && !await confirmYouthCommitment(foerdervereinRequested)) {
+    status.textContent = 'Noch nicht abgesendet. Deine Eingaben bleiben erhalten.';
+    return;
+  }
+
   formIsSending = true;
   updateMembershipEligibility();
   status.textContent = 'Antrag und Anlagen werden vorbereitet und versendet …';
-  const foerdervereinRequested = foerdervereinMembership.checked;
 
   const data = new FormData(form);
+  if (isYouthFootball) data.set('youthCommitmentAccepted', 'accepted');
   dateInputs.filter(input => !input.disabled).forEach((input) => data.set(input.name, parseGermanDate(input.value)));
   const forGuardian = foerdervereinRequested && data.get('foerdervereinApplicant') === 'guardian';
   const memberName = `${data.get('firstName')} ${data.get('lastName')}`.trim();

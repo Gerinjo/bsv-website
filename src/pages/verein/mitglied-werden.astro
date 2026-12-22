@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import MembershipResultDialog from '../../components/MembershipResultDialog.astro';
+import YouthCommitmentDialog from '../../components/YouthCommitmentDialog.astro';
 import { withBase } from '../../utils/paths';
 
 const endpoint = 'https://api.bsvnordstern.de/api/membership.php';
@@ -249,6 +250,7 @@ const endpoint = 'https://api.bsvnordstern.de/api/membership.php';
         </form>
       </div>
     </section>
+    <YouthCommitmentDialog />
   </main>
   <Footer />
 </Layout>

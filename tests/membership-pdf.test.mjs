@@ -37,7 +37,7 @@ const sampleApplication = {
   guardianLastName: 'Muster-Łukasz', guardianFirstName: 'Maria', guardianRelation: 'Mutter', guardianPhone: '+49 170 7654321',
   supportWilling: true, supportIdeas: 'Ich unterstütze gerne bei Turnieren und bei der Betreuung.\nAuch beim Sommerfest kann ich helfen.',
   bankName: 'Musterbank', bic: 'COBADEFFXXX', iban: 'DE89370400440532013000', accountHolder: 'Maria Muster-Łukasz',
-  sepaAccepted: true, contributionAccepted: true, statutesAccepted: true, privacyAccepted: true,
+  sepaAccepted: true, contributionAccepted: true, statutesAccepted: true, privacyAccepted: true, youthCommitmentAccepted: true,
   emailGeneralInfoAccepted: true, emailNewsletterAccepted: false, playerDataAccepted: true, marketingAccepted: false,
   identityProofType: 'identity-card', registrationType: 'club-change', previousClub: 'FC Beispielstadt',
   currentlySuspended: 'yes', suspensionPeriod: '01.09.2026 bis 30.09.2026',
@@ -78,6 +78,7 @@ test('complete youth application includes Unicode, all relevant data, consent de
   assert.match(result.text, /Newsletter und die Vereinszeitschrift digital per E-Mail erhalten\.\s+Nein/);
   assert.match(result.text, /Marketingzwecke des DFB, seiner Verbände und\s+Nein/);
   assert.match(result.text, /Ich habe die Vereinssatzung gelesen und akzeptiert\.\s+Ja/);
+  assert.match(result.text, /Erwartungen der Fußballjugend mit\..*\s+Ja\b/);
   for (const upload of sampleApplication.uploads) assert.ok(result.text.includes(upload.originalName));
   assert.match(result.info, /Pages:\s+3/);
   assert.match(result.binary, /\/SMask/);
@@ -91,7 +92,7 @@ test('non-football application marks football consents not applicable and omits 
   }, 'Mitgliedsantrag-Passiv');
   assert.match(result.text, /DFBnet und FUSSBALL.DE ein\.\s+Entfällt/);
   assert.match(result.text, /Ja, ich kann mir eine Unterstützung vorstellen\.\s+Nein/);
-  assert.doesNotMatch(result.text, /FC Beispielstadt|Ausweis-Mila|Turnieren|Mutter|U13 D2-Junioren/);
+  assert.doesNotMatch(result.text, /FC Beispielstadt|Ausweis-Mila|Turnieren|Mutter|U13 D2-Junioren|Erwartungen der Fußballjugend/);
   assert.match(result.info, /Pages:\s+2/);
   assert.match(result.binary, /\/Width 640/);
 });
@@ -241,9 +242,20 @@ test('real PHP submission sends the same complete PDF to both recipients and kee
     return fetch(endpoint, { method: 'POST', headers: { Cookie: cookie }, body: form });
   }
 
+  for (const overrides of [
+    { youthCommitmentAccepted: false, teamKnown: 'no', teamSelection: '' },
+    { ...supporters, youthCommitmentAccepted: 'no' },
+  ]) {
+    const response = await submit(overrides);
+    assert.equal(response.status, 422);
+    assert.match((await response.json()).message, /Erwartungen der Fußballjugend/);
+    assert.equal(messages.length, 0, 'Without confirmation neither application may be sent');
+  }
+
   for (const department of ['youth-football', 'archery']) {
     messages.length = 0;
-    const response = await submit({ department }, department === 'youth-football' ? 1 : 0);
+    const youth = department === 'youth-football';
+    const response = await submit({ department, youthCommitmentAccepted: youth }, youth ? 1 : 0);
     assert.equal(response.status, 200, await response.clone().text());
     assert.equal((await response.json()).confirmationEmailSent, true);
     const internal = messages.find(message => message.messageType === 'internal');
@@ -259,8 +271,10 @@ test('real PHP submission sends the same complete PDF to both recipients and kee
     assert.match(text.stdout, /Muster-Łukasz/);
     assert.match(text.stdout, /DE89370400440532013000/);
     assert.match(text.stdout, /Im Onlineformular erfasste Unterschrift/);
-    assert.equal(applicant.attachments.filter(file => file.filename.startsWith('SBFV-')).length, department === 'youth-football' ? 1 : 0);
-    if (department === 'youth-football') {
+    assert.equal(applicant.attachments.filter(file => file.filename.startsWith('SBFV-')).length, youth ? 1 : 0);
+    assert.equal(text.stdout.includes('Erwartungen der Fußballjugend'), youth);
+    assert.equal(internal.text.includes('Erwartungen der Fußballjugend zu Teilnahme und Elternhilfe bestätigt: Ja'), youth);
+    if (youth) {
       const team = messages.find(message => message.messageType === 'team');
       assert.deepEqual(team.attachments, []);
       assert.ok(!team.text.includes(sampleApplication.iban));
