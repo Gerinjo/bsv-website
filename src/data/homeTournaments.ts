@@ -47,7 +47,7 @@ export const homeTournaments: HomeTournament[] = [
     id: goalkeeperCamp.id, name: goalkeeperCamp.name, shortName: 'Torwarttage',
     isoDate: goalkeeperCamp.isoDate, endDate: goalkeeperCamp.endDate,
     category: `Torwartcamp · Täglich ${goalkeeperCamp.hours}`, heading: 'Nordstern', emphasis: 'Torwarttage 2027',
-    intro: 'Trainiere mit Stefan Gastaudo und seinem Team. Für BASIC und TOP gibt es jeweils 10 Plätze. Du kannst einen Tag oder beide buchen.',
+    intro: 'Trainiere mit Stefan Gastaudo und seinem Team. Für BASIC und TOP gibt es jeweils 10 Plätze. Melde dich für einen oder beide Tage an.',
     logo: crest,
     photo: { src: goalkeeperCamp.image, alt: 'Fußball auf dem Weg ins Tor', caption: 'Nordstern Torwarttage auf dem BSV-Sportplatz', width: 520, height: 430, fit: 'contain' },
     facts: [

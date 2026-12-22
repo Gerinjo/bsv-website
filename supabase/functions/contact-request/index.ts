@@ -266,10 +266,6 @@ Deno.serve(async (request) => {
     : keeperDays
       ? await supabase.rpc('submit_torwarttage_2027', { p_contact: contactValues, p_days: keeperDays, p_mode: emailConfig.mode })
       : await supabase.from('contact_anfragen').insert(contactValues).select('id').single();
-  if (keeperDays && insertError?.code === 'P0001' && insertError.message?.startsWith('TORWARTTAGE_FULL:')) {
-    const day = insertError.message.endsWith(':basic') ? 'BASIC' : 'TOP';
-    return json({ ok: false, saved: false, message: `${day} ist inzwischen ausgebucht. Eure Anmeldung wurde nicht gespeichert.` }, 409, origin);
-  }
   if (insertError?.code === 'P0001' && insertError.message?.startsWith('EVENT_FULL:')) {
     return json({ ok: false, saved: false, message: `Bei den ${insertError.message.slice('EVENT_FULL:'.length)} sind die Turnier- und Wartelistenplätze für die gewählte Teamanzahl bereits belegt. Bitte reduziert die Teamanzahl oder wählt eine andere Altersklasse.` }, 409, origin);
   }
@@ -282,7 +278,13 @@ Deno.serve(async (request) => {
   const inquiryId = inquiry.id as string;
   if (girlsRegistration) teamRegistration = applyTeamAllocation(girlsRegistration, inquiry.allocations);
   else if (bambini && topic === BAMBINI_EVENT.topic) teamRegistration = applyTeamAllocation(bambini, inquiry.allocations, BAMBINI_EVENT);
-  const allocatedMessage = teamRegistration?.message ?? message;
+  const keeperAllocations = keeperDays ? inquiry.allocations : undefined;
+  const subjectPrefix = keeperAllocations && Object.values(keeperAllocations).includes('waiting') ? '[Warteliste] ' : '';
+  const keeperStatus = ['basic', 'top']
+    .filter(day => keeperAllocations?.[day])
+    .map(day => `${day.toUpperCase()} · ${keeperAllocations[day] === 'waiting' ? 'Ausgebucht – Warteliste' : 'Platz reserviert'}`)
+    .join('\n');
+  const allocatedMessage = keeperStatus ? `${keeperStatus}\n\n${message}` : teamRegistration?.message ?? message;
   const safeMessage = escapeHtml(allocatedMessage).replaceAll('\n', '<br>');
   const safeFullName = `${escapeHtml(firstName)} ${escapeHtml(lastName)}`;
   const friendlyMatchRows = routing.requestType === 'freundschaftsspiel'
@@ -308,7 +310,7 @@ Deno.serve(async (request) => {
       const emailResult = await sendEmail({
         to: recipient.emails,
         reply_to: email,
-        subject: `BSV Nordstern Kontaktanfrage: ${routing.inquiryLabel} von ${firstName.replace(/[\r\n]/g, ' ')} ${lastName.replace(/[\r\n]/g, ' ')}`,
+        subject: `${subjectPrefix}BSV Nordstern Kontaktanfrage: ${routing.inquiryLabel} von ${firstName.replace(/[\r\n]/g, ' ')} ${lastName.replace(/[\r\n]/g, ' ')}`,
         html: `
           <div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222">
             <h2>Neue Anfrage über bsvnordstern.de</h2>
@@ -386,7 +388,8 @@ Deno.serve(async (request) => {
       saved: true,
       notificationStatus: 'fehler',
       confirmationStatus,
-      message: teamRegistration
+      keeperAllocations,
+      message: teamRegistration || keeperDays
         ? 'Eure Anmeldung wurde gespeichert, aber die E-Mail an die Organisation konnte nicht versendet werden. Bitte meldet euch über den Kontakt zur Organisation. Sendet die Anmeldung nicht erneut ab.'
         : 'Deine Anfrage wurde gespeichert, die E-Mail konnte aber noch nicht versendet werden. Bitte versuche es später erneut.',
     }, 503, origin);
@@ -394,9 +397,9 @@ Deno.serve(async (request) => {
 
   const successMessage = teamRegistration?.successMessage ?? (bambini ? BAMBINI_SUCCESS_MESSAGE : girlsRegistration ? GIRLS_CUP_SUCCESS_MESSAGE : 'Vielen Dank! Deine Nachricht wurde erfolgreich gesendet.');
   return json({
-    ok: true, saved: true, mailMode: emailConfig.mode, notificationStatus, confirmationStatus, inquiryId,
+    ok: true, saved: true, mailMode: emailConfig.mode, notificationStatus, confirmationStatus, inquiryId, keeperAllocations,
     message: confirmationStatus === 'fehler'
       ? `${successMessage} Die Bestätigungsmail konnte leider nicht versendet werden. Eure Anmeldung ist gespeichert; bitte sendet sie nicht erneut ab. Bei Rückfragen erreicht ihr Jérôme Ernsberger über unsere Kontaktseite.`
-      : successMessage,
+      : keeperStatus || successMessage,
   }, 201, origin);
 });

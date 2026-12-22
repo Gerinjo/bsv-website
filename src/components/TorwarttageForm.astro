@@ -1,20 +1,18 @@
 ---
 import { goalkeeperCamp } from '../data/camps';
 import { withBase } from '../utils/paths';
-import { campOptions, campRates, earlyRates, regularRates } from '../utils/torwarttage';
+import { campEndpoint, campOptions, campRates, earlyRates, regularRates } from '../utils/torwarttage';
 
 const rates = campRates();
 const early = rates === earlyRates;
-
-const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
-  || 'https://avbkhyptztqitlgqnajn.supabase.co/functions/v1/contact-request';
 ---
 
-<form data-keeper-form data-endpoint={endpoint} data-tariff={early ? 'early' : 'regular'}>
+<form data-keeper-form data-endpoint={campEndpoint} data-tariff={early ? 'early' : 'regular'}>
   <p>Bitte meldet jedes Kind einzeln an. Die Angaben mit * sind erforderlich.</p>
   <fieldset>
     <legend>Wann möchtet ihr dabei sein? *</legend>
-    <p class="capacity" aria-live="polite"><strong>Maximal 10 Kinder pro Tag.</strong> Jeweils von {goalkeeperCamp.hours}. <span data-availability></span></p>
+    <p class="capacity" aria-live="polite"><strong>Maximal 10 Kinder pro Tag.</strong> Jeweils von {goalkeeperCamp.hours}.</p>
+    <p class="availability" data-availability aria-live="polite"></p>
     <p class="early-banner" data-early-only hidden={!early}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
@@ -28,8 +26,8 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
         <span>
           <strong>{option.name}</strong>
           <small>{option.date}<span class="divider"> · </span><span class="ages">{option.ages}</span></small>
+          <span class="sold-out" data-choice-status={option.key}></span>
         </span>
-        <span class="sold-out">Ausgebucht</span>
         <span class="price">
           <b data-rate={option.rate}>{rates[option.rate]} €</b>
           <small data-early-only hidden={!early}>ab Januar {regularRates[option.rate]} €</small>
@@ -71,14 +69,15 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
       <label><span data-challenge>Spamschutz wird geladen …</span><input name="captchaAnswer" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" required autocomplete="off" /></label>
       <button type="button" class="reload">Neue Aufgabe</button>
     </div>
-    <button class="send" type="submit" disabled>Anmeldung an den BSV senden <span aria-hidden="true">↗</span></button>
+    <p class="selection" data-selection aria-live="polite"></p>
+    <button class="send" type="submit" disabled><span data-submit-label>Anmeldung an den BSV senden</span> <span aria-hidden="true">↗</span></button>
   </fieldset>
   <p role="status" tabindex="-1" aria-live="polite"></p>
   <noscript>Bitte aktiviert JavaScript für den Spamschutz.</noscript>
 </form>
 
 <script>
-  import { campRates, earlyRates, makeCampRequest, watchCampRates } from '../utils/torwarttage';
+  import { campNotice, campOptions, campRates, campReceipt, earlyRates, makeCampRequest, refreshCampPlaces, waitingLabel, watchCampRates, type CampPlaces } from '../utils/torwarttage';
   const form = document.querySelector<HTMLFormElement>('[data-keeper-form]');
   if (form) {
     const endpoint = form.dataset.endpoint!;
@@ -89,41 +88,38 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
     const send = form.querySelector<HTMLButtonElement>('.send')!;
     const reload = form.querySelector<HTMLButtonElement>('.reload')!;
     const availability = form.querySelector<HTMLElement>('[data-availability]')!;
+    const buttonLabel = form.querySelector<HTMLElement>('[data-submit-label]')!;
+    const selection = form.querySelector<HTMLElement>('[data-selection]')!;
+    const signup = document.querySelector<HTMLAnchorElement>('.camp-page .sign-up');
+    let places: CampPlaces | null = null;
+    const updateSelection = () => {
+      const choice = form.querySelector<HTMLInputElement>('[name=days]:checked')?.value;
+      const current = places;
+      const mixed = current && choice === 'both' && current.basic !== current.top;
+      const waiting = current && (choice === 'basic' || choice === 'top'
+        ? !current[choice] : !current.basic && !current.top);
+      selection.textContent = mixed
+        ? `Ihr meldet euer Kind für ${current.basic ? 'BASIC' : 'TOP'} an und setzt es für ${current.basic ? 'TOP' : 'BASIC'} auf die Warteliste.`
+        : waiting ? 'Ihr erhaltet eine Nachricht, wenn ein Platz frei wird.' : '';
+      buttonLabel.textContent = mixed ? 'Anmeldung und Wartelisteneintrag senden'
+        : waiting ? 'Auf die Warteliste setzen' : 'Anmeldung an den BSV senden';
+    };
     const checkPlaces = async () => {
-      const url = new URL(endpoint, location.href);
-      url.searchParams.set('action', 'torwarttage-2027');
-      try {
-        const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
-        const places = await response.json();
-        if (!response.ok || !places.ok || typeof places.basic !== 'boolean' || typeof places.top !== 'boolean') throw new Error();
-        const { basic, top } = places;
-        for (const input of form.querySelectorAll<HTMLInputElement>('[name=days]')) {
-          input.disabled = !(input.value === 'both' ? basic && top : places[input.value]);
-          if (input.disabled) input.checked = false;
-        }
-        availability.textContent = basic && top ? '' : !basic && !top
-          ? 'Beide Tage sind ausgebucht.'
-          : `Nur noch ${basic ? 'BASIC' : 'TOP'} ist buchbar.`;
-        const full = !basic && !top;
-        form.toggleAttribute('data-full', full);
-        form.querySelectorAll('fieldset:not(:first-of-type)').forEach(section => {
-          section.hidden = section.disabled = full;
-        });
-        if (full) {
-          const link = document.querySelector('.camp-page .sign-up');
-          if (link) link.textContent = 'Beide Tage ausgebucht ↓';
-        }
-        return !full;
-      } catch {
-        // The database enforces the same limit even if the availability request fails.
-        availability.textContent = 'Wir prüfen die Verfügbarkeit beim Absenden.';
-        return true;
+      places = await refreshCampPlaces();
+      availability.textContent = places ? campNotice(places)
+        : 'Wir prüfen die Plätze beim Absenden. Für ausgebuchte Tage kommt euer Kind auf die Warteliste.';
+      for (const option of campOptions) {
+        const label = form.querySelector<HTMLElement>(`[data-choice-status="${option.key}"]`)!;
+        label.textContent = places ? waitingLabel(places, option.key) : '';
       }
+      if (signup) signup.textContent = places && !places.basic && !places.top
+        ? 'Zur Warteliste ↓' : 'Jetzt beim BSV anmelden ↓';
+      updateSelection();
     };
     const refresh = async () => {
       token.value = answer.value = '';
       reload.disabled = send.disabled = true;
-      if (!await checkPlaces()) return;
+      const availabilityCheck = checkPlaces();
       challenge.textContent = 'Spamschutz wird geladen …';
       try {
         const response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
@@ -131,6 +127,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
         if (!response.ok || !task.ok || !task.token) throw new Error();
         token.value = task.token;
         challenge.textContent = `Spamschutz · ${task.a} + ${task.b} = ? *`;
+        await availabilityCheck;
         send.disabled = false;
       } catch {
         challenge.textContent = 'Spamschutz nicht verfügbar. Bitte neue Aufgabe laden.';
@@ -154,12 +151,14 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
       const selected = form.querySelector<HTMLInputElement>('[name=days]:checked');
       if (selected) {
         selected.checked = false;
+        updateSelection();
         form.querySelector<HTMLElement>('[data-rate-change]')!.textContent =
           'Der Preis hat sich geändert. Bitte prüft die Preise und wählt die Camptage erneut aus.';
       }
     };
     watchCampRates(() => updatePrices());
     form.addEventListener('change', () => {
+      updateSelection();
       if (form.querySelector('[name=days]:checked')) {
         form.querySelector<HTMLElement>('[data-rate-change]')!.textContent = '';
       }
@@ -188,9 +187,10 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
         });
         const result = await response.json();
         if (result.saved || (response.ok && result.ok)) {
-          status.textContent = response.ok && result.ok
-            ? 'Danke! Eure Anmeldung ist eingegangen. Stefan Gastaudo und die Jugendleitung melden sich bei euch zur Teilnahme und Zahlung.'
-            : 'Eure Anmeldung ist gespeichert, aber die Weiterleitung ist fehlgeschlagen. Bitte meldet euch über die Kontaktseite und sendet das Formular nicht erneut ab.';
+          const nextSteps = response.ok && result.ok
+            ? 'Stefan Gastaudo und die Jugendleitung melden sich bei euch. Bitte zahlt erst nach der Bestätigung durch den BSV.'
+            : 'Die Weiterleitung ist fehlgeschlagen. Bitte meldet euch über die Kontaktseite und sendet das Formular nicht erneut ab.';
+          status.textContent = `${campReceipt(result.keeperAllocations)}\n\n${nextSteps}`;
           form.reset();
           form.querySelectorAll('fieldset').forEach(section => { section.disabled = true; section.hidden = true; });
           form.querySelector('p')!.hidden = true;
@@ -222,10 +222,12 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   .choice, .check { display: flex; gap: 12px; cursor: pointer; }
   .check { align-items: flex-start; font-weight: 500; margin: 10px 0; }
   .capacity { font-size: .9rem; margin: -5px 0 14px; }
-  .choice .sold-out, .choice:has(:disabled) .price, form[data-full] .early-banner:not([hidden]) { display: none; }
-  .choice:has(:disabled) { background: #f3f5f3; color: #53665b; cursor: default; }
-  .choice:has(:disabled) .sold-out {
-    display: block; margin-left: auto; font-size: .8rem; font-weight: 850; color: #96251d;
+  .availability:not(:empty), .selection:not(:empty) {
+    padding: 12px 14px; margin-bottom: 12px; background: #fff3cc; color: #543408;
+    border-left: 4px solid #d38b0b; font-size: .88rem; font-weight: 750;
+  }
+  .sold-out:not(:empty) {
+    display: block; margin-top: 4px; font-size: .82rem; font-weight: 850; color: #932a17;
   }
   .early-banner:not([hidden]) {
     display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 12px 16px;
@@ -252,7 +254,7 @@ const endpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT
   button:disabled { opacity: .6; cursor: wait; }
   a { color: inherit; text-underline-offset: .15em; }
   :focus-visible { outline: 3px solid #087bc1; outline-offset: 3px; }
-  [role=status]:not(:empty) { padding: 16px; margin-top: 15px; background: #eff5ec; font-weight: 750; }
+  [role=status]:not(:empty) { white-space: pre-line; padding: 16px; margin-top: 15px; background: #eff5ec; font-weight: 750; }
   @media(max-width: 560px) {
     .fields { grid-template-columns: 1fr; }
     .choice { padding: 10px; gap: 8px; }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { goalkeeperCamp, jakoCamp } from '../src/data/camps.ts';
 import { keeperSchedules } from '../src/data/torwarttageSchedule.ts';
-import { campOptions, campRates, makeCampRequest } from '../src/utils/torwarttage.ts';
+import { campNotice, campOptions, campRates, campReceipt, makeCampRequest, waitingLabel } from '../src/utils/torwarttage.ts';
 import { upcomingYouthEvents } from '../src/utils/upcoming-youth-events.ts';
 
 const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
@@ -96,4 +96,26 @@ test('a booking needs a valid selection, the parent contact and consent', () => 
     data.delete(field);
     assert.throws(() => makeCampRequest(data));
   }
+});
+
+test('the Torwarttage list each sold-out day and display the final allocation after submission', () => {
+  const available = { basic: true, top: true };
+  const full = { basic: false, top: false };
+  assert.equal(campNotice(available), '');
+  assert.match(campNotice(full), /Beide Tage sind ausgebucht.*Warteliste/);
+  for (const { key } of campOptions) {
+    assert.equal(waitingLabel(available, key), '');
+    assert.match(waitingLabel(full, key), /Ausgebucht.*Warteliste/);
+  }
+  for (const day of ['basic', 'top']) {
+    const places = { ...available, [day]: false };
+    const other = day === 'basic' ? 'top' : 'basic';
+    assert.ok(campNotice(places).includes(day.toUpperCase() + ' ist ausgebucht'));
+    assert.equal(waitingLabel(places, other), '');
+    assert.ok(waitingLabel(places, 'both').includes(day.toUpperCase() + ' Warteliste'));
+    const receipt = campReceipt({ [day]: 'waiting', [other]: 'reserved' });
+    assert.ok(receipt.includes(day.toUpperCase() + ' ist ausgebucht'));
+    assert.ok(receipt.includes(other.toUpperCase() + ' · Ein Platz'));
+  }
+  assert.doesNotMatch(campReceipt({ top: 'waiting' }), /reserviert|BASIC/);
 });

@@ -43,6 +43,13 @@ test('complete HTTP submission stores contact data through the real driver and p
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261025182534_event_team_rosters.sql',import.meta.url),'utf8'));
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261105100858_event_roster_time_preferences.sql',import.meta.url),'utf8'));
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261222114047_limit_torwarttage_2027.sql',import.meta.url),'utf8'));
+  await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261222120229_torwarttage_2027_waitlist.sql',import.meta.url),'utf8'));
+  for (const role of ['anon', 'authenticated']) {
+   const [access] = await sql`select
+    has_table_privilege(${role}, 'public.torwarttage_2027_waitlist', 'select, insert, update, delete') as direct,
+    has_function_privilege(${role}, 'public.submit_torwarttage_2027(jsonb,text,text)', 'execute') as submit`;
+   assert.deepEqual(access,{direct:false,submit:false});
+  }
   // The earlier team registration RPC uses SELECT FOR UPDATE on the category.
   await sql.unsafe('grant update on public.event_team_categories to service_role');
   const query={};for(const method of ['insert','update','delete','select','eq','lt','single','maybeSingle'])query[method]=()=>query;
@@ -110,32 +117,46 @@ test('complete HTTP submission stores contact data through the real driver and p
   const contenders=postgres(databaseUrl,{prepare:false,max:4});
   try {
    const contact={thema:'torwarttage-2027',routing_schluessel:'torwarttage-2027',nachricht:campPayload('top').message};
-   const race=await Promise.allSettled(Array.from({length:4},()=>contenders.begin(async conn=>{
+   const race=await Promise.all(Array.from({length:4},()=>contenders.begin(async conn=>{
     await conn`set local role service_role`;
-    await conn`select public.submit_torwarttage_2027(${conn.json(contact)}::jsonb,'top','test')`;
+    const [row]=await conn`select public.submit_torwarttage_2027(${conn.json(contact)}::jsonb,'top','test') as submission`;
+    return row.submission.allocations.top;
    })));
-   assert.equal(race.filter(r=>r.status==='fulfilled').length,1);
-   for(const result of race) if(result.status==='rejected') assert.equal(result.reason.message,'TORWARTTAGE_FULL:top');
+   assert.deepEqual(race.sort(),['reserved','waiting','waiting','waiting']);
   } finally {await contenders.end({timeout:1})}
   assert.deepEqual(await availability(),{ok:true,basic:true,top:false});
   const sent=mails.length;
-  for(const days of ['both','top']){
-   const denied=await submitCamp(days);
-   assert.equal(denied.status,409);
-   assert.equal((await denied.json()).saved,false);
-  }
-  assert.equal(mails.length,sent);
-  assert.deepEqual(await availability(),{ok:true,basic:true,top:false});
-  const lastBasic=await submitCamp('basic');
-  assert.equal(lastBasic.status,201);
-  assert.equal((await submitCamp('basic')).status,409);
-  assert.equal(mails.length,sent+1);
+  const register=async(days,expected)=>{
+   const response=await submitCamp(days);
+   assert.equal(response.status,201);
+   const result=await response.json();
+   assert.equal(result.saved,true);
+   assert.deepEqual(result.keeperAllocations,expected);
+   const mail=mails.at(-1);
+   assert.match(mail.subject,/^\[Warteliste\]/);
+   for(const [day,status] of Object.entries(expected)){
+    assert.ok(mail.html.includes(day.toUpperCase()+' · '+(status==='waiting'?'Ausgebucht – Warteliste':'Platz reserviert')));
+   }
+   return result.inquiryId;
+  };
+  const mixed=await register('both',{basic:'reserved',top:'waiting'});
   assert.deepEqual(await availability(),{ok:true,basic:false,top:false});
-  assert.equal((await sql`select count(*)::int as n from public.contact_anfragen where thema='torwarttage-2027'`)[0].n,11);
+  const firstBasic=await register('basic',{basic:'waiting'});
+  await register('top',{top:'waiting'});
+  const both=await register('both',{basic:'waiting',top:'waiting'});
+  assert.equal(mails.length,sent+4);
   assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_slots`)[0].n,20);
+  assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_waitlist`)[0].n,8);
   assert.deepEqual((await sql`select public.get_torwarttage_2027_availability('live') as free`)[0].free,{basic:true,top:true});
-  await sql`delete from public.contact_anfragen where id=${(await lastBasic.json()).inquiryId}`;
+  // Cancel the mixed registration. A newcomer cannot take the vacant seat ahead of the queue.
+  await sql`delete from public.contact_anfragen where id=${mixed}`;
+  assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_waitlist where inquiry_id=${mixed}`)[0].n,0);
+  assert.deepEqual(await availability(),{ok:true,basic:false,top:false});
+  const lastBasic=await register('basic',{basic:'waiting'});
+  const queue=await sql`select inquiry_id from public.torwarttage_2027_waitlist where camp_day='basic' order by queue_order`;
+  assert.deepEqual(queue.map(row=>row.inquiry_id),[firstBasic,both,lastBasic]);
+  await sql`delete from public.torwarttage_2027_waitlist where camp_day='basic'`;
   assert.deepEqual(await availability(),{ok:true,basic:true,top:false});
-  assert.equal((await submitCamp('basic')).status,201);
+  assert.deepEqual((await (await submitCamp('basic')).json()).keeperAllocations,{basic:'reserved'});
  }finally{await sql.end({timeout:1})}
 });

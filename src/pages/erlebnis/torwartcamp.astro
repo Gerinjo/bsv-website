@@ -68,14 +68,14 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
       <div class="booking-copy">
         <span>Nordstern Torwarttage 2027</span>
         <h2 id="registration-title">Deine Anmeldung</h2>
-        <p>Für BASIC und TOP gibt es jeweils <strong>10 Plätze</strong>. Wer beide Tage bucht, belegt an jedem Tag einen Platz. Die Altersangaben helfen dir bei der Auswahl.</p>
+        <p>Für BASIC und TOP gibt es jeweils <strong>10 Plätze</strong>. Ist ein Tag ausgebucht, könnt ihr euer Kind dafür auf die <strong>Warteliste</strong> setzen. Bei einer Anmeldung für beide Tage prüfen wir jeden Tag einzeln.</p>
         <dl>
           <div><dt>Sportplatz</dt><dd>BSV Nordstern Radolfzell<br />Schlesierstraße 43, 78315 Radolfzell</dd></div>
           <div><dt>Trainingszeiten</dt><dd>An beiden Tagen von {camp.hours}. Zum Finale um 16:30 Uhr sind die Eltern herzlich eingeladen.</dd></div>
           <div><dt>Teilnahmebeitrag</dt><dd><TorwarttagePrices compare /></dd></div>
           <div><dt>Mit dabei</dt><dd>Torwarttraining, Trikot, Mittagessen und das Torwart-Battle zum Abschluss.</dd></div>
         </dl>
-        <p>Stefan Gastaudo und die Jugendleitung erhalten eure Anmeldung. Bitte wartet mit der Zahlung auf die Bestätigung des BSV.</p>
+        <p>Stefan Gastaudo und die Jugendleitung erhalten eure Anmeldung und melden sich, wenn ein Platz frei wird. Bitte wartet mit der Zahlung auf die Bestätigung des BSV.</p>
         <a href={withBase('/kontakt?thema=goalkeeping')}>Fragen an Stefan Gastaudo →</a>
       </div>
       {closed ? <p>Die Anmeldung für 2027 ist beendet.</p> : <TorwarttageForm />}

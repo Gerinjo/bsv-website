@@ -27,6 +27,57 @@ export const campOptions = [
   { key: 'both', name: 'BASIC + TOP', date: '30. und 31. März', ages: 'Beide Tage', rate: 'both' },
 ] as const;
 
+export type CampPlaces = { basic: boolean; top: boolean };
+type CampChoice = typeof campOptions[number]['key'];
+type CampAllocations = Partial<Record<keyof CampPlaces, 'reserved' | 'waiting'>>;
+
+export const campEndpoint = import.meta.env?.PUBLIC_CONTACT_FORM_ENDPOINT
+  || 'https://avbkhyptztqitlgqnajn.supabase.co/functions/v1/contact-request';
+
+export function campNotice({ basic, top }: CampPlaces) {
+  if (basic && top) return '';
+  if (!basic && !top) return 'Beide Tage sind ausgebucht. Ihr könnt euer Kind auf die Warteliste setzen.';
+  return `${basic ? 'TOP' : 'BASIC'} ist ausgebucht. Für diesen Tag ist die Warteliste offen. Für ${basic ? 'BASIC' : 'TOP'} gibt es noch Plätze.`;
+}
+
+export function waitingLabel(places: CampPlaces, choice: CampChoice) {
+  if (choice === 'both' && places.basic !== places.top) {
+    return places.basic ? 'BASIC frei · TOP Warteliste' : 'BASIC Warteliste · TOP frei';
+  }
+  const free = choice === 'both' ? places.basic && places.top : places[choice];
+  return free ? '' : 'Ausgebucht · Warteliste';
+}
+
+export function campReceipt(allocations?: CampAllocations) {
+  const lines = ['Danke! Eure Anmeldung ist eingegangen.'];
+  for (const day of ['basic', 'top'] as const) {
+    if (allocations?.[day] === 'waiting') lines.push(`${day.toUpperCase()} ist ausgebucht. Euer Kind steht auf der Warteliste.`);
+    if (allocations?.[day] === 'reserved') lines.push(`${day.toUpperCase()} · Ein Platz ist für euer Kind reserviert.`);
+  }
+  return lines.join('\n');
+}
+
+// The homepage card and the registration page show the same public availability.
+export async function refreshCampPlaces(): Promise<CampPlaces | null> {
+  const url = new URL(campEndpoint, location.href);
+  url.searchParams.set('action', 'torwarttage-2027');
+  let places: CampPlaces | null = null;
+  try {
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    const data = await response.json();
+    if (response.ok && data.ok && typeof data.basic === 'boolean' && typeof data.top === 'boolean') {
+      places = { basic: data.basic, top: data.top };
+    }
+  } catch {
+    // Registration stays available. The final allocation always comes from the database.
+  }
+  const notice = places ? campNotice(places) : '';
+  for (const banner of document.querySelectorAll<HTMLElement>('[data-keeper-notice]')) {
+    banner.textContent = notice;
+  }
+  return places;
+}
+
 export function makeCampRequest(data: FormData, now = Date.now()) {
   const rates = campRates(now);
   const field = (name: string) => String(data.get(name) ?? '').trim().replace(/[\r\n]+/g, ' ');
