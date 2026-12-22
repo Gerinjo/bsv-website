@@ -8,9 +8,10 @@ const registration = {
   allocations: { basic: 'reserved', top: 'reserved' },
   recipients: ['trainer@example.invalid', 'youth@example.invalid'],
   firstName: 'Alex', lastName: '<Familie>', email: 'alex@example.invalid', phone: '0123456789',
+  childName: 'Mila-Anna O’Neill', birthDate: '2016-02-29',
   message: [
     'Anmeldung · Nordstern Torwarttage 2027', 'Auswahl: BASIC + TOP · 30. und 31. März 2027',
-    'Teilnahmebeitrag: 100 € (Frühbucherpreis)', 'Kind: Musterkind · Jahrgang 2017',
+    'Teilnahmebeitrag: 100 € (Frühbucherpreis)', 'Kind: Mila-Anna O’Neill · Geburtsdatum 29.02.2016',
     'Trikot: Größe 128 · Nummer 1 · Aufdruck <img src=x>', 'Vegetarisches Mittagessen: Ja',
     'Bitte ruft uns wegen der Verpflegung an.',
   ].join('\n'),
@@ -18,13 +19,13 @@ const registration = {
 
 test('Torwarttage receipts are distinct, branded and keep application details inside the club', async () => {
   const { notification, confirmation } = buildKeeperRegistration(registration);
-  assert.match(notification.subject, /^Neue Anmeldung \| Nordstern Torwarttage 2027 – BASIC \+ TOP · #AD3B7570$/);
-  assert.equal(confirmation.subject, 'Anmeldebestätigung | Nordstern Torwarttage 2027 – BASIC + TOP');
+  assert.equal(notification.subject, 'Neue Anmeldung | Nordstern Torwarttage 2027 – BASIC + TOP · Mila-Anna O’Neill (29.02.2016) · #AD3B7570');
+  assert.equal(confirmation.subject, 'Anmeldebestätigung | Nordstern Torwarttage 2027 – BASIC + TOP · Mila-Anna O’Neill (29.02.2016)');
   assert.match(notification.html, /&lt;Familie&gt;/);
   assert.match(notification.html, /&lt;img src=x&gt;/);
   assert.doesNotMatch(notification.html, /<img src=x>/);
-  assert.match(notification.text, /Frühbucherpreis[\s\S]*Musterkind[\s\S]*Trikot[\s\S]*Vegetarisches[\s\S]*ruft uns/);
-  assert.doesNotMatch(confirmation.html + confirmation.text, /<Familie>|Musterkind|Aufdruck|Vegetarisch|0123456789|@example.invalid/);
+  assert.match(notification.text, /Frühbucherpreis[\s\S]*Mila-Anna[\s\S]*Trikot[\s\S]*Vegetarisches[\s\S]*ruft uns/);
+  assert.doesNotMatch(confirmation.html + confirmation.text, /<Familie>|Mila-Anna|29\.02\.2016|Aufdruck|Vegetarisch|0123456789|@example.invalid/);
   assert.match(confirmation.text, /Zahlungsinformationen/);
   assert.match(confirmation.text, /09:30 bis 17:00 Uhr/);
   for (const mail of [notification, confirmation]) {
@@ -35,10 +36,33 @@ test('Torwarttage receipts are distinct, branded and keep application details in
   }
 });
 
+test('legacy Torwarttage forms use the submitted year in both subjects without inventing a date', () => {
+  const { childName, birthDate, ...old } = registration;
+  old.message = old.message.replace('Geburtsdatum 29.02.2016', 'Jahrgang 2016');
+  for (const mail of Object.values(buildKeeperRegistration(old))) {
+    assert.match(mail.subject, /Mila-Anna O’Neill \(Jahrgang 2016\)/);
+    assert.doesNotMatch(mail.subject, /\d{2}\.\d{2}\.2016/);
+  }
+  assert.throws(() => buildKeeperRegistration({ ...old, birthDate: '' }));
+  assert.throws(() => buildKeeperRegistration({ ...old, message: old.message.replace('2016', '2999') }));
+});
+
+test('Torwarttage subjects reject links, header controls and mismatched or invalid birthdays', () => {
+  const { childName, birthDate, ...old } = registration;
+  for (const value of ['Anna\r\nBcc: stolen@example.invalid', 'André\u2028Cc', 'Lara\u202e König', 'https://bad.invalid', 'test.invalid', 'Test <test@example.invalid>', 'A'.repeat(101)]) {
+    const message = old.message.replace(childName, value);
+    assert.throws(() => buildKeeperRegistration({ ...registration, childName: value, message }));
+    assert.throws(() => buildKeeperRegistration({ ...old, message: message.replace('Geburtsdatum 29.02.2016', 'Jahrgang 2016') }));
+  }
+  for (const invalid of ['', '2017-02-29', '2016-02-28', '2016-02-29\nCc: test@example.invalid']) {
+    assert.throws(() => buildKeeperRegistration({ ...registration, birthDate: invalid }));
+  }
+});
+
 test('allocation alone determines the Torwarttage subject and receipt, including mixed or waiting days', () => {
   const build = allocations => buildKeeperRegistration({ ...registration, allocations }).confirmation;
   const waiting = build({ basic: 'waiting' });
-  assert.match(waiting.subject, /Warteliste.*BASIC/);
+  assert.match(waiting.subject, /Warteliste.*BASIC.*Mila-Anna O’Neill \(29\.02\.2016\)/);
   assert.doesNotMatch(waiting.text, /TOP|Platz reserviert|Überweisung/);
   const mixed = build({ basic: 'waiting', top: 'reserved' });
   assert.match(mixed.subject, /BASIC Warteliste, TOP reserviert/);

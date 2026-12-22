@@ -1,4 +1,4 @@
-import { loadSponsors, renderNewsletterEmail } from '../newsletter/emails.mjs';
+import { subscriptionEmail } from './subscription-email.mjs';
 import { token, hash } from './newsletter-tokens.mjs';
 
 // Checkbox wording: Ich möchte den Newsletter und die Vereinszeitschrift digital per E-Mail erhalten.
@@ -15,11 +15,10 @@ export async function queueMembershipNewsletter({ db, body, mode, siteUrl = 'htt
     throw new Error('invalid_membership_newsletter_request');
   }
   const confirmationToken = token();
-  const message = renderNewsletterEmail({
+  const message = await subscriptionEmail({
     kind: 'confirmation', email, topic: topics.length === 2 ? 'both' : topics[0],
     actionUrl: `${siteUrl.replace(/\/$/, '')}/newsletter/bestaetigen#token=${confirmationToken}&batch=1`,
-    sponsors: await loadSponsors(fetcher),
-  });
+  }, fetcher);
   const { data, error } = await db.rpc('newsletter_request_membership_topics', {
     p_email: email, p_mode: mode, p_token_hash: await hash(confirmationToken), p_message: message,
     p_consent_version: MEMBERSHIP_NEWSLETTER_CONSENT_VERSION, p_application_number: body.applicationNumber, p_topics: topics,

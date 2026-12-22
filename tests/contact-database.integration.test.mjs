@@ -10,6 +10,7 @@ import { makeCampRequest } from '../src/utils/torwarttage.ts';
 import {withContactDatabase} from '../supabase/functions/contact-request/database.mjs';
 import {buildEventConfirmation,deliverEventConfirmation} from '../supabase/functions/_shared/event-confirmation.mjs';
 import {resolveContactRecipients} from '../supabase/functions/contact-request/recipients.mjs';
+import {prepareKeeperParticipant} from '../supabase/functions/contact-request/torwarttage-participant.mjs';
 import {deliverKeeperRegistration} from '../supabase/functions/contact-request/torwarttage-registration.mjs';
 import {applyTeamAllocation} from '../supabase/functions/contact-request/team-allocation.mjs';
 import {tournamentPayment} from '../supabase/functions/_shared/tournament-payment.mjs';
@@ -66,7 +67,7 @@ test('complete HTTP submission stores contact data through the real driver and p
   runInNewContext(source,{
    Request,Response,URL,crypto,console,withContactDatabase,createClient:()=>rest,postgres:()=>sql,
    BAMBINI_EVENT,URMEL_EVENT,GIRLS_CUP_EVENT,getBambiniRouting,BAMBINI_SUCCESS_MESSAGE,prepareBambiniRegistration,
-   buildEventConfirmation,deliverEventConfirmation,applyTeamAllocation,deliverKeeperRegistration,resolveContactRecipients,
+   buildEventConfirmation,deliverEventConfirmation,applyTeamAllocation,prepareKeeperParticipant,deliverKeeperRegistration,resolveContactRecipients,
    TOURNAMENT_NOTIFICATION_RECIPIENT,buildTournamentNotification,deliverTournamentNotification,
    loadYouthSponsors:async()=>[],
    tournamentPayment,
@@ -114,18 +115,31 @@ test('complete HTTP submission stores contact data through the real driver and p
   const availability=async()=>await (await handle(new Request('https://example.org/contact-request?action=torwarttage-2027',{headers}))).json();
   const campPayload=days=>{
    const form=new FormData();
-   for(const [key,value] of Object.entries({...values,days,childName:'Test Kind',birthYear:'2017',shirtName:'BSV',shirtSize:'140',shirtNumber:'1',consent:'on'})) form.set(key,value);
+   for(const [key,value] of Object.entries({...values,days,childName:'Test Kind',birthDate:'03.05.2017',shirtName:'BSV',shirtSize:'140',shirtNumber:'1',consent:'on'})) form.set(key,value);
    return makeCampRequest(form);
   };
-  const submitCamp=async days=>{
+  const submitCamp=async(days,adjust=()=>{})=>{
    const task=await (await handle(new Request('https://example.org/contact-request',{headers}))).json();
    const body={...campPayload(days),captchaToken:task.token,captchaAnswer:task.a+task.b};
+   adjust(body);
    return handle(new Request('https://example.org/contact-request',{method:'POST',headers,body:JSON.stringify(body)}));
   };
   assert.deepEqual(await availability(),{ok:true,basic:true,top:true});
-  const register=async(days,expected)=>{
+  for(const change of [
+   {birthDate:'2017-02-29'},{birthDate:'2017-05-04'},{birthDate:undefined},
+   {childName:'Bad\r\nBcc: bad@example.invalid'},{childName:'bad.invalid'},
+  ]){
+   assert.equal((await submitCamp('both',body=>Object.assign(body,change))).status,422);
+  }
+  assert.equal(mails.length,3);
+  assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_slots`)[0].n,0);
+  const register=async(days,expected,legacy=false)=>{
    const sent=mails.length;
-   const response=await submitCamp(days);
+   const response=await submitCamp(days,body=>{
+    if(!legacy)return;
+    delete body.childName;delete body.birthDate;
+    body.message=body.message.replace('Geburtsdatum 03.05.2017','Jahrgang 2017');
+   });
    const result=await response.json();
    assert.equal(response.status,201,JSON.stringify(result));
    assert.equal(result.saved,true);
@@ -141,6 +155,7 @@ test('complete HTTP submission stores contact data through the real driver and p
    assert.equal(receipt?.reply_to,'keeper@example.invalid');
    for(const mail of outgoing){
     assert.match(mail.subject,/Nordstern Torwarttage 2027/);
+    assert.ok(mail.subject.includes(legacy?'Test Kind (Jahrgang 2017)':'Test Kind (03.05.2017)'));
     assert.equal(/Warteliste/i.test(mail.subject),Object.values(expected).includes('waiting'));
     assert.doesNotMatch([mail.subject,mail.html,mail.text].join(' '),/Kontaktanfrage|Neue Anfrage/i);
     for(const [day,date] of Object.entries({basic:'BASIC · 30. März 2027',top:'TOP · 31. März 2027'})){
@@ -158,7 +173,8 @@ test('complete HTTP submission stores contact data through the real driver and p
    assert.equal(stored.bestaetigung_status,'versendet');assert.equal(stored.bestaetigung_resend_id,'provider-id');
    return result.inquiryId;
   };
-  for(let n=0;n<9;n++) await register('both',{basic:'reserved',top:'reserved'});
+  await register('both',{basic:'reserved',top:'reserved'},true);
+  for(let n=0;n<8;n++) await register('both',{basic:'reserved',top:'reserved'});
   const contenders=postgres(databaseUrl,{prepare:false,max:4});
   try {
    const contact={thema:'torwarttage-2027',routing_schluessel:'torwarttage-2027',nachricht:campPayload('top').message};

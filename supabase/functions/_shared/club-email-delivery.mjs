@@ -1,3 +1,4 @@
+import { brandClubEmail } from './club-email-brand.mjs';
 import {BSV_EMAIL_SPONSOR_SLOT,standardizeClubEmail,hasSpecificEmailSponsors,buildClubSponsorFooter} from './club-email.mjs';
 const CLUB_SITE='https://bsvnordstern.de',HOUR=3600000;
 export function eligibleClubEmailSponsors(records){const unique=new Map();for(const s of Array.isArray(records)?records:[]){if(!s||typeof s.id!=='string'||!s.id.trim()||typeof s.name!=='string'||!s.name.trim()||!Number.isInteger(s.width)||s.width<1||s.width>112||!Number.isInteger(s.height)||s.height<1||s.height>64)continue;try{const logo=new URL(s.logo),website=new URL(s.website);if(logo.username||logo.password||logo.origin!==CLUB_SITE||!logo.pathname.startsWith('/images/sponsors/')||!['http:','https:'].includes(website.protocol)||website.username||website.password)continue;unique.set(s.id,{id:s.id,name:s.name,website:website.href,logo:logo.href,width:s.width,height:s.height});}catch{}}return [...unique.values()];}
@@ -71,7 +72,10 @@ export function createClubEmailPreparer({loadSponsors=loadClubEmailSponsors,free
   };
 }
 
-export const prepareClubEmail=createClubEmailPreparer();
+const prepareContent = createClubEmailPreparer();
+export async function prepareClubEmail(message, options) {
+  return brandClubEmail(await prepareContent(message, options), options);
+}
 
 export async function clubEmailSnapshotKey(key){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bsv-email/v1/'+key))),b=>b.toString(16).padStart(2,'0')).join('');}
 

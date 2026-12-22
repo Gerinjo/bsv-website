@@ -1,4 +1,4 @@
-import { loadSponsors, renderNewsletterEmail } from './emails.mjs';
+import { subscriptionEmail } from '../_shared/subscription-email.mjs';
 import { processNewsletterJob } from './workflow.mjs';
 import { token, hash } from '../_shared/newsletter-tokens.mjs';
 export { token, hash } from '../_shared/newsletter-tokens.mjs';
@@ -63,10 +63,10 @@ export function createNewsletterHandler({ db, config, sendEmail, serviceKey, wor
       unsubscribeHashes[topic] = await hash(unsubscribeToken);
       unsubscribeUrls[topic] = link('abmelden', unsubscribeToken);
     }
-    const message = batch.confirmed_at || Date.parse(batch.expires_at) <= Date.now() ? null : renderNewsletterEmail({
+    const message = batch.confirmed_at || Date.parse(batch.expires_at) <= Date.now() ? null : await subscriptionEmail({
       kind: 'welcome', topic: batch.topics.length === 2 ? 'both' : batch.topics[0], email: batch.email,
-      actionUrl: unsubscribeUrls[batch.topics[0]], unsubscribeUrls, sponsors: await loadSponsors(fetcher),
-    });
+      actionUrl: unsubscribeUrls[batch.topics[0]], unsubscribeUrls,
+    }, fetcher);
     const result = await query(db.rpc('newsletter_confirm_batch', {
       p_token_hash: tokenHash, p_mode: config.mode, p_unsubscribe_hashes: unsubscribeHashes, p_message: message,
     }));
@@ -114,7 +114,7 @@ export function createNewsletterHandler({ db, config, sendEmail, serviceKey, wor
         const captcha = await query(db.from('contact_captcha_challenges').delete().eq('id', body.captchaToken).select('antwort, expires_at').maybeSingle());
         if (!captcha || Date.parse(captcha.expires_at) <= Date.now() || captcha.antwort !== body.captchaAnswer) return json({ ok: false, message: 'Der Spamschutz ist falsch oder abgelaufen. Bitte löse die neue Aufgabe.' }, 422);
         const confirmationToken = token();
-        const message = renderNewsletterEmail({ kind: 'confirmation', topic, email, actionUrl: link('bestaetigen', confirmationToken) + (both ? '&batch=1' : ''), sponsors: await loadSponsors(fetcher) });
+        const message = await subscriptionEmail({ kind: 'confirmation', topic, email, actionUrl: link('bestaetigen', confirmationToken) + (both ? '&batch=1' : '') }, fetcher);
         const ip = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown';
         const jobId = await query(db.rpc(both ? 'newsletter_request_topics' : 'newsletter_request_topic', {
           p_email: email, p_mode: config.mode, p_token_hash: await hash(confirmationToken), p_message: message,
@@ -139,9 +139,9 @@ export function createNewsletterHandler({ db, config, sendEmail, serviceKey, wor
         } else {
           const unsubscribeToken = token();
           // Avoid fetching sponsors or composing another email for repeated/expired links.
-          const message = sub.token_consumed || Date.parse(sub.confirmation_expires_at) <= Date.now() ? null : renderNewsletterEmail({
-            kind: 'welcome', topic: sub.topic ?? 'newsletter', email: sub.email, actionUrl: link('abmelden', unsubscribeToken), sponsors: await loadSponsors(fetcher),
-          });
+          const message = sub.token_consumed || Date.parse(sub.confirmation_expires_at) <= Date.now() ? null : await subscriptionEmail({
+            kind: 'welcome', topic: sub.topic ?? 'newsletter', email: sub.email, actionUrl: link('abmelden', unsubscribeToken),
+          }, fetcher);
           result = await query(db.rpc('newsletter_confirm', { p_token_hash: tokenHash, p_mode: config.mode, p_unsubscribe_hash: await hash(unsubscribeToken), p_message: message }));
         }
       } else {

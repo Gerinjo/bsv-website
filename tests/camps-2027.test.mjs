@@ -59,7 +59,7 @@ test('both menus use the same year-labelled events and the archived URL redirect
 function form(days) {
   const data = new FormData();
   const values = {
-    days, firstName: 'Test', lastName: 'Kontakt', childName: 'Beispiel Kind', birthYear: '2017',
+    days, firstName: 'Test', lastName: 'Kontakt', childName: 'Beispiel Kind', birthDate: '6.5.2017',
     shirtSize: '152', shirtName: 'Stern', shirtNumber: '1', phone: '00000000',
     email: 'test@example.invalid', consent: 'on', captchaToken: 'test', captchaAnswer: '7',
   };
@@ -93,6 +93,9 @@ test('the BSV form routes each camp choice to the club', () => {
     const request = makeCampRequest(data);
     assert.equal(request.topic, 'torwarttage-2027');
     assert.equal(request.privacyAccepted, true);
+    assert.equal(request.childName, 'Beispiel Kind');
+    assert.equal(request.birthDate, '2017-05-06');
+    assert.match(request.message, /Kind: Beispiel Kind · Geburtsdatum 06.05.2017/);
     assert.equal(request.captchaToken, 'test');
     assert.ok(request.message.includes(option.name));
     assert.ok(request.message.includes(option.date));
@@ -105,11 +108,29 @@ test('the BSV form routes each camp choice to the club', () => {
 
 test('a booking needs a valid selection, the parent contact and consent', () => {
   assert.throws(() => makeCampRequest(form('invalid')));
-  for (const field of ['consent', 'firstName', 'childName', 'shirtNumber', 'phone']) {
+  for (const field of ['consent', 'firstName', 'childName', 'birthDate', 'shirtNumber', 'phone']) {
     const data = form('both');
     data.delete(field);
     assert.throws(() => makeCampRequest(data));
   }
+});
+
+test('Torwarttage collect a full valid birthday, including leap days and the Berlin date boundary', () => {
+  const page = source('components/TorwarttageForm.astro');
+  assert.match(page, /name="birthDate"[^>]+required/);
+  assert.doesNotMatch(page, /name="birthYear"/);
+  assert.match(source('pages/datenschutz.astro'), /Im Betreff beider E-Mails stehen der Name und das Geburtsdatum des Kindes/);
+  const data = form('basic');
+  const now = Date.parse('2026-12-31T22:59:59Z');
+  for (const value of ['2017', '29.02.2017', '31.04.2017', '31.12.1999', '01.01.2027']) {
+    data.set('birthDate', value);
+    assert.throws(() => makeCampRequest(data, now), /Geburtsdatum/);
+  }
+  assert.equal(makeCampRequest(data, now + 1000).birthDate, '2027-01-01');
+  data.set('birthDate', '29022016');
+  assert.equal(makeCampRequest(data).birthDate, '2016-02-29');
+  data.set('childName', 'Mila\r\nBcc: spam@example.invalid');
+  assert.throws(() => makeCampRequest(data), /Namen|Nachnamen/);
 });
 
 test('the Torwarttage list each sold-out day and display the final allocation after submission', () => {

@@ -6,6 +6,7 @@ import { getEmailRuntimeConfig, sendEmail } from '../_shared/email-service.ts';
 import { buildEventConfirmation, deliverEventConfirmation } from '../_shared/event-confirmation.mjs';
 import { loadYouthSponsors } from '../_shared/youth-sponsors.mjs';
 import { tournamentPayment } from '../_shared/tournament-payment.mjs';
+import { prepareKeeperParticipant } from './torwarttage-participant.mjs';
 import { deliverKeeperRegistration } from './torwarttage-registration.mjs';
 import { resolveContactRecipients } from './recipients.mjs';
 import { BAMBINI_EVENT } from '../_shared/bambini-event.mjs';
@@ -185,6 +186,10 @@ Deno.serve(async (request) => {
   if (topic === keeperTopic && !keeperDays) {
     return json({ ok: false, message: 'Bitte wählt einen oder beide Camptage aus.' }, 422, origin);
   }
+  if (keeperDays) {
+    const participant = prepareKeeperParticipant({ childName: body.childName, birthDate: body.birthDate, message });
+    if (participant.error) return json({ ok: false, message: participant.error }, 422, origin);
+  }
   const captchaToken = text(body.captchaToken, 80);
   const captchaAnswer = typeof body.captchaAnswer === 'number'
     ? body.captchaAnswer
@@ -282,6 +287,7 @@ Deno.serve(async (request) => {
     const { notificationStatus, confirmationStatus } = await deliverKeeperRegistration({
       db: supabase, mode: emailConfig.mode, sendEmail,
       id: inquiryId, allocations: keeperAllocations, recipients: recipient.emails,
+      childName: body.childName, birthDate: body.birthDate,
       firstName, lastName, email, phone, message, sponsors: await loadYouthSponsors(),
     });
     const ok = notificationStatus === 'versendet';

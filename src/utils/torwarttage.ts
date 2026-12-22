@@ -1,3 +1,6 @@
+import { parseGermanDate } from '../../supabase/functions/_shared/form-dates.mjs';
+import { prepareKeeperParticipant } from '../../supabase/functions/contact-request/torwarttage-participant.mjs';
+
 // Midnight in Radolfzell, independent of the visitor's time zone.
 const regularFrom = Date.parse('2027-01-01T00:00:00+01:00');
 export const earlyRates = { single: 65, both: 100 } as const;
@@ -121,13 +124,18 @@ export function makeCampRequest(data: FormData, now = Date.now()) {
   const field = (name: string) => String(data.get(name) ?? '').trim().replace(/[\r\n]+/g, ' ');
   const choice = campOptions.find(option => option.key === field('days'));
   if (!choice) throw new Error('Bitte wählt einen oder beide Camptage aus.');
-  const required = ['firstName', 'lastName', 'email', 'phone', 'childName', 'birthYear', 'shirtSize', 'shirtNumber', 'shirtName'];
+  const required = ['firstName', 'lastName', 'email', 'phone', 'childName', 'birthDate', 'shirtSize', 'shirtNumber', 'shirtName'];
   if (required.some(key => !field(key)) || field('firstName').length < 2 || field('lastName').length < 2) {
     throw new Error('Bitte füllt alle Pflichtfelder aus.');
   }
+  const participant = prepareKeeperParticipant({
+    childName: data.get('childName'), birthDate: parseGermanDate(data.get('birthDate')),
+  }, new Date(now));
+  if (participant.error) throw new Error(participant.error);
   if (data.get('consent') !== 'on') throw new Error('Bitte bestätigt die Datenschutzhinweise.');
   return {
     topic: 'torwarttage-2027',
+    childName: participant.childName, birthDate: participant.birthDate,
     firstName: field('firstName'), lastName: field('lastName'), email: field('email'), phone: field('phone'),
     website: field('website'), privacyAccepted: true,
     captchaToken: field('captchaToken'), captchaAnswer: field('captchaAnswer'),
@@ -135,7 +143,7 @@ export function makeCampRequest(data: FormData, now = Date.now()) {
       'Anmeldung · Nordstern Torwarttage 2027',
       `Auswahl: ${choice.name} · ${choice.date} 2027`,
       `Teilnahmebeitrag: ${rates[choice.rate]} € (${rates === earlyRates ? 'Frühbucherpreis' : 'regulärer Preis'})`,
-      `Kind: ${field('childName')} · Jahrgang ${field('birthYear')}`,
+      participant.line,
       `Trikot: Größe ${field('shirtSize')} · Nummer ${field('shirtNumber')} · Aufdruck ${field('shirtName')}`,
       `Vegetarisches Mittagessen: ${data.has('vegetarian') ? 'Ja' : 'Nein'}`,
       data.has('callback') ? 'Bitte ruft uns wegen der Verpflegung an.' : '',

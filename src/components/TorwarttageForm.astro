@@ -49,7 +49,7 @@ const early = rates === earlyRates;
     <legend>Kind und Trikot</legend>
     <div class="fields">
       <label>Vor- und Nachname des Kindes *<input name="childName" autocomplete="off" required minlength="3" maxlength="100" /></label>
-      <label>Geburtsjahr *<input name="birthYear" type="number" inputmode="numeric" min="2000" max="2027" required /></label>
+      <label>Geburtsdatum des Kindes *<input name="birthDate" type="text" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" maxlength="10" required /></label>
       <label>Trikotgröße *<input name="shirtSize" required maxlength="12" placeholder="z. B. 152 oder S" /></label>
       <label>Rückennummer *<input name="shirtNumber" inputmode="numeric" pattern="[0-9]{1,2}" required maxlength="2" /></label>
       <label class="wide">Name auf dem Trikot *<input name="shirtName" required maxlength="40" autocomplete="off" /></label>
@@ -62,7 +62,7 @@ const early = rates === earlyRates;
   </fieldset>
   <fieldset>
     <legend>Anmeldung abschicken</legend>
-    <label class="check"><input type="checkbox" required name="consent" /><span>Ich bin erziehungsberechtigt und damit einverstanden, dass der BSV meine Angaben und die meines Kindes zur Organisation der Torwarttage verarbeitet. Die <a href={withBase('/datenschutz#torwarttage')} target="_blank" rel="noopener">Datenschutzhinweise</a> habe ich gelesen. *</span></label>
+    <label class="check"><input type="checkbox" required name="consent" /><span>Ich bin erziehungsberechtigt und damit einverstanden, dass der BSV meine Angaben und die meines Kindes zur Organisation der Torwarttage verarbeitet. Name und Geburtsdatum des Kindes stehen im Betreff der E-Mails an uns und das Organisationsteam. Die <a href={withBase('/datenschutz#torwarttage')} target="_blank" rel="noopener">Datenschutzhinweise</a> habe ich gelesen. *</span></label>
     <label hidden aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
     <input type="hidden" name="captchaToken" />
     <div class="captcha">
@@ -78,10 +78,16 @@ const early = rates === earlyRates;
 </form>
 
 <script>
+  import { formatGermanDate, parseGermanDate } from '../../supabase/functions/_shared/form-dates.mjs';
   import { campNotice, campOptions, campRates, earlyRates, makeCampRequest, refreshCampPlaces, savedCampReceipt, waitingLabel, watchCampRates, type CampPlaces } from '../utils/torwarttage';
   const form = document.querySelector<HTMLFormElement>('[data-keeper-form]');
   if (form) {
     const endpoint = form.dataset.endpoint!;
+    const birth = form.querySelector<HTMLInputElement>('[name="birthDate"]')!;
+    birth.addEventListener('blur', () => {
+      const date = parseGermanDate(birth.value);
+      if (date) birth.value = formatGermanDate(date);
+    });
     const challenge = form.querySelector<HTMLElement>('[data-challenge]')!;
     const token = form.querySelector<HTMLInputElement>('[name="captchaToken"]')!;
     const answer = form.querySelector<HTMLInputElement>('[name="captchaAnswer"]')!;

@@ -1,3 +1,4 @@
+import { prepareKeeperParticipant } from './torwarttage-participant.mjs';
 import { bsvEmailDocument } from '../_shared/club-email.mjs';
 import { deliverEventConfirmation } from '../_shared/event-confirmation.mjs';
 import { deliverTournamentNotification } from '../_shared/tournament-notification.mjs';
@@ -11,10 +12,12 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({
 })[c]);
 
 // Only the database allocation determines which days we can confirm.
-// Keep the child's details and all free-form input in the club copy.
+// Use only the validated participant label in the subjects. Leave other form details in the club copy.
 export function buildKeeperRegistration({
-  id, allocations, recipients, firstName, lastName, email, phone, message, sponsors,
+  id, allocations, recipients, firstName, lastName, email, phone, childName, birthDate, message, sponsors,
 }) {
+  const participant = prepareKeeperParticipant({ childName, birthDate, message });
+  if (participant.error) throw new Error(participant.error);
   const days = Object.keys(dates).filter(day => allocations?.[day]).map(day => ({
     name: day.toUpperCase(), date: dates[day], waiting: allocations[day] === 'waiting',
   }));
@@ -55,7 +58,7 @@ export function buildKeeperRegistration({
   const details = message.split('\n').slice(2).join('\n').trim();
   const notification = {
     to: recipients, reply_to: email,
-    subject: `Neue Anmeldung | ${event} – ${selection}${reserved ? '' : ' · Warteliste'} · ${reference}`,
+    subject: `Neue Anmeldung | ${event} – ${selection}${reserved ? '' : ' · Warteliste'} · ${participant.subject} · ${reference}`,
     html: render('Neue Anmeldung', '', `
       <h2 style="margin:24px 0 8px;color:#164f32;font-size:19px;">Angaben zur Teilnahme</h2>
       <p style="margin:0;">${escapeHtml(details).replaceAll('\n', '<br>')}</p>
@@ -78,8 +81,8 @@ export function buildKeeperRegistration({
   const closing = 'Sportliche Grüße\nStefan Gastaudo und die Jugendleitung des BSV Nordstern';
   const confirmation = {
     to: email, reply_to: recipients[0],
-    subject: `${title} | ${event} – ${selection}`,
-    html: render(title, `<p style="margin:0 0 16px;">${thanks}</p>`, `
+    subject: `${title} | ${event} – ${selection} · ${participant.subject}`,
+    html: render(reserved ? 'Anmeldung bestätigt' : 'Warteliste bestätigt', `<p style="margin:0 0 16px;">${thanks}</p>`, `
       ${info.map(line => `<p>${line}</p>`).join('')}
       <p><a style="color:#164f32;font-weight:bold;" href="${schedule}">Tagesabläufe ansehen</a></p>
       <p>${closing.replace('\n', '<br>')}</p>`),

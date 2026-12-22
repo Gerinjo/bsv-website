@@ -57,7 +57,13 @@ function bsvMembershipFailureAlert($context, $config, $internalDelivered, $trans
         try { if (is_file(__DIR__.'/club-email.php')) {
             require_once __DIR__.'/club-email.php';
             // Alerts must work without the website sponsor feed or snapshot store.
-            $message=bsvClubEmailDecorate($message,$idempotencyKey,isset($transports['sponsors'])?call_user_func($transports['sponsors']):array());
+            $partners = isset($transports['sponsors']) ? call_user_func($transports['sponsors']) : array();
+            // Injected transports and local onboarding tests never contact the live design feed.
+            $brand = $transports['brand'] ?? null;
+            if (!$transports && !$isTest && getenv('BSV_TRAINER_LOCAL_DEV') !== '1' && function_exists('bsvClubEmailBrand')) {
+                $brand = bsvClubEmailBrand();
+            }
+            $message = bsvClubEmailDecorate($message, $idempotencyKey, $partners, $brand);
         }} catch (Throwable $exception) { /* Send the original plain text alert. */ }
         $resend = isset($transports['resend']) ? $transports['resend'] : function ($message, $key) use ($config) {
             if (empty($config['alert_resend_api_key']) || !function_exists('curl_init')) return false;

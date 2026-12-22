@@ -32,13 +32,132 @@ function bsvClubEmailSponsorSnapshot($key) {
         return $selected;
     } finally { flock($file,LOCK_UN);fclose($file); }
 }
-function bsvClubEmailDecorate($message,$key,$sponsors=null) {
+// Same public design feed as club-email-brand.mjs. No application or
+// contact data is sent. Limit an unavailable Suite to one short wait per request.
+function bsvClubEmailBrand() {
+    static $loaded = false, $settings = null;
+    if ($loaded || !function_exists('curl_init')) return $settings;
+    $loaded = true;
+    try {
+        $request = curl_init('https://suite.bsvnordstern.de/suite-brand.json');
+        curl_setopt_array($request, array(
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 650, CURLOPT_TIMEOUT_MS => 1200,
+            CURLOPT_MAXFILESIZE => 8192, CURLOPT_HTTPHEADER => array('Accept: application/json'),
+        ));
+        $raw = @curl_exec($request);
+        if (is_string($raw) && curl_getinfo($request, CURLINFO_HTTP_CODE) === 200) {
+            $brand = json_decode($raw, true, 6);
+            if (is_array($brand)) $settings = $brand;
+        }
+    } catch (Throwable $ignored) { /* The design feed must never prevent an alert. */ }
+    return $settings;
+}
+
+function bsvClubEmailColors($brand) {
+    $default = array('background'=>'#071f16', 'panel'=>'#164f32', 'primary'=>'#91c82f', 'accent'=>'#f4d638',
+        'muted'=>'#a8cbb4', 'surface'=>'#f4f1e8', 'ink'=>'#10251a');
+    $colors = array();
+    foreach ($default as $key => $_) {
+        $value = $brand['color_scheme'][$key] ?? null;
+        if (!is_string($value) || !preg_match('/^#[a-f0-9]{6}$/iD', $value)) return $default;
+        $colors[$key] = strtolower($value);
+    }
+    return $colors;
+}
+
+// Honor preferred text colors where legible, including on custom light palettes.
+function bsvClubEmailTextOn($background, $preferred) {
+    $luminance = function ($hex) {
+        $result = 0;
+        foreach (array(1=>0.2126, 3=>0.7152, 5=>0.0722) as $i => $weight) {
+            $v = hexdec(substr($hex, $i, 2)) / 255;
+            $result += $weight * ($v <= 0.04045 ? $v / 12.92 : pow(($v + 0.055) / 1.055, 2.4));
+        }
+        return $result;
+    };
+    $bg = $luminance($background);
+    foreach (array($preferred, '#ffffff', '#10251a') as $color) {
+        $fg = $luminance($color);
+        if ((max($bg, $fg) + 0.05) / (min($bg, $fg) + 0.05) >= 4.5) return $color;
+    }
+    return '#000000';
+}
+
+// Theme the generated shell before inserting any subject, message or partner text.
+function bsvClubEmailTheme($template, $colors, $theme) {
+    $versions = array('winter'=>1, 'christmas'=>3, 'easter'=>3, 'summer'=>2, 'girls_day'=>2);
+    if (!is_string($theme) || !isset($versions[$theme])) $theme = 'football';
+    $palette = implode(',', $colors);
+    $light = $palette === '#ffffff,#164f32,#e4e7e5,#164f32,#d2d8d4,#f5f6f5,#26332c';
+    $pride = $palette === '#171a36,#293777,#28b678,#ffd447,#c6d5ff,#fff8f1,#17213a';
+    $start = strpos($template, '<tr data-bsv-email-header>');
+    $body = strpos($template, '<tr><td class="bsv-email-content"');
+    $footer = strpos($template, '<tr data-bsv-email-footer>');
+    if ($start === false || $body === false || $footer === false || $start >= $body || $body >= $footer) return $template;
+
+    $shell = strtr(substr($template, 0, $start), array(
+        'data-bsv-email-standard="1"' => 'data-bsv-email-standard="1" data-bsv-email-theme="'.$theme.'"',
+        '#eef2ee' => $colors['surface'], '#17251b' => bsvClubEmailTextOn('#ffffff', $colors['ink']),
+    ));
+    $header = substr($template, $start, $body - $start);
+    $organic = 'https://bsvnordstern.de/images/onboarding/email-header-organic.png';
+    if ($light) {
+        // Match the newsletter: transparent artwork inside the solid cell allows
+        // text and background to adapt together in Apple Mail and Outlook.
+        $image = 'https://suite.bsvnordstern.de/brand/headers/light-v2.png';
+        $table = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0">';
+        $art = "background-image:url('".$organic."');background-size:cover;background-position:center;background-repeat:no-repeat;";
+        $header = strtr($header, array(
+            ' background="'.$organic.'"' => ' class="newsletter-light-header"',
+            $art => '', $organic => $image,
+            $table => substr($table, 0, -1).' background="'.$image.'" style="'.strtr($art, array($organic=>$image, 'position:center'=>'position:right center')).'">',
+            '#092f20'=>'#ffffff', '#ffffff'=>'#26332c', '#f4d638'=>'#164f32',
+        ));
+        $darkStyles = function ($prefix) {
+            $cell = $prefix.'.newsletter-light-header';
+            return $cell.'{background-color:#102e22!important;color:#f6faf7!important;border-bottom-color:#94cda8!important}'.
+                $cell.' p,'.$cell.' h1{color:#f6faf7!important}';
+        };
+        $shell = str_replace('</style>', '@media (prefers-color-scheme: dark){'.$darkStyles('').'}'.$darkStyles('[data-ogsc] ').'</style>', $shell);
+    } elseif ($theme === 'christmas') {
+        $header = strtr($header, array($organic=>'https://suite.bsvnordstern.de/brand/headers/christmas-v1.png',
+            'background-position:center'=>'background-position:right center', '#ffffff'=>'#f7f6ee', '#f4d638'=>'#ead8a4'));
+    }
+    if ($pride) {
+        $shell .= '<tr data-brand-ribbon><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>';
+        foreach (array('#e40303','#ff8c00','#ffed00','#008026','#004dff','#750787') as $color) {
+            $shell .= '<td bgcolor="'.$color.'" width="16.666%" height="8" style="height:8px;font-size:0;line-height:0;">&nbsp;</td>';
+        }
+        $shell .= '</tr></table></td></tr>';
+    }
+    if ($theme !== 'football') {
+        $url = 'https://suite.bsvnordstern.de/brand/themes/'.$theme.'-v'.$versions[$theme].'.png';
+        $header .= '<tr><td align="center" style="padding:14px;background:'.$colors['surface'].';color:'.bsvClubEmailTextOn($colors['surface'], $colors['ink']).';font-size:12px;">'.
+            '<img src="'.$url.'" alt="Saisonale BSV-Illustration" height="154" style="display:block;margin:auto;height:154px;max-width:100%;object-fit:contain;">'.
+            ($theme === 'girls_day' ? '<br>Girls’ Day · KI-generierte Illustration · fiktive Fußballerinnen' : '').'</td></tr>';
+    }
+    $bg = $colors['background'];
+    $foot = strtr(substr($template, $footer), array(
+        '#092f20'=>$bg,
+        '#d3dfd7'=>bsvClubEmailTextOn($bg, $colors['muted']),
+        '#f4d638'=>bsvClubEmailTextOn($bg, $colors['accent']),
+        '#ffffff'=>bsvClubEmailTextOn($bg, '#ffffff'),
+    ));
+    return $shell.$header.substr($template, $body, $footer - $body).$foot;
+}
+
+function bsvClubEmailDecorate($message,$key,$sponsors=null,$brand=null) {
     $template=@file_get_contents(__DIR__.'/club-email-template.html');if (!is_string($template)) return $message;
+    $colors = bsvClubEmailColors($brand);
+    $template = bsvClubEmailTheme($template, $colors, $brand['theme_key'] ?? null);
+    $partnerColor = bsvClubEmailTextOn('#ffffff', $colors['panel']);
+    $sponsorInk = bsvClubEmailTextOn($colors['surface'], $colors['ink']);
+    $sponsorLink = bsvClubEmailTextOn($colors['surface'], $colors['panel']);
     $e=function($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');};
     $partners=$sponsors===null?bsvClubEmailSponsorSnapshot($key):array_slice(bsvClubEmailPartners($sponsors),0,4);
     $cells='';$text="\n\nUNSERE VEREINSSPONSOREN\n";
-    foreach ($partners as $s) {$cells.='<td width="25%" align="center" valign="middle" style="padding:8px 4px;background:#ffffff;overflow-wrap:anywhere;"><a href="'.$e($s['website']).'" style="display:block;color:#164f32;text-decoration:none;"><img src="'.$e($s['logo']).'" alt="'.$e($s['name']).'" width="'.$s['width'].'" height="'.$s['height'].'" style="display:block;width:100%;max-width:'.$s['width'].'px;height:auto;border:0;margin:0 auto 8px;"><span style="display:block;max-width:112px;margin:auto;font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'.$e($s['name']).'</span></a></td>';$text.=$s['name'].': '.$s['website']."\n";}
-    $footer='<tr data-bsv-email-sponsors="club"><td class="bsv-email-sponsors" style="padding:24px;background:#f8faf8;border-top:3px solid #f4d638;text-align:center;"><h2 style="margin:0 0 14px;color:#164f32;font-size:20px;">Unsere Vereinssponsoren</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;"><tr>'.$cells.'</tr></table><p style="margin:16px 0 0;font-size:13px;line-height:1.5;">Danke für eure Unterstützung! <a href="https://bsvnordstern.de/werbepartner" style="color:#164f32;font-weight:700;">Alle Vereinssponsoren ansehen →</a></p></td></tr>';
+    foreach ($partners as $s) {$cells.='<td width="25%" align="center" valign="middle" style="padding:8px 4px;background:#ffffff;overflow-wrap:anywhere;"><a href="'.$e($s['website']).'" style="display:block;color:'.$partnerColor.';text-decoration:none;"><img src="'.$e($s['logo']).'" alt="'.$e($s['name']).'" width="'.$s['width'].'" height="'.$s['height'].'" style="display:block;width:100%;max-width:'.$s['width'].'px;height:auto;border:0;margin:0 auto 8px;"><span style="display:block;max-width:112px;margin:auto;font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'.$e($s['name']).'</span></a></td>';$text.=$s['name'].': '.$s['website']."\n";}
+    $footer='<tr data-bsv-email-sponsors="club"><td class="bsv-email-sponsors" style="padding:24px;background:'.$colors['surface'].';color:'.$sponsorInk.';border-top:3px solid '.$colors['accent'].';text-align:center;"><h2 style="margin:0 0 14px;color:'.$sponsorLink.';font-size:20px;">Unsere Vereinssponsoren</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;"><tr>'.$cells.'</tr></table><p style="margin:16px 0 0;font-size:13px;line-height:1.5;">Danke für eure Unterstützung! <a href="https://bsvnordstern.de/werbepartner" style="color:'.$sponsorLink.';font-weight:700;">Alle Vereinssponsoren ansehen →</a></p></td></tr>';
     $message['html']=strtr($template,array('{{TITLE}}'=>$e($message['subject']),'{{BODY}}'=>nl2br($e($message['text'])),'{{SPONSORS}}'=>$footer));
     $message['text'].=$text.'Danke für eure Unterstützung! Alle Vereinssponsoren: https://bsvnordstern.de/werbepartner';return $message;
 }
