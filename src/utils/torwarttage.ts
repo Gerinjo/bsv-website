@@ -57,6 +57,44 @@ export function campReceipt(allocations?: CampAllocations) {
   return lines.join('\n');
 }
 
+type MailStatus = 'versendet' | 'fehler';
+type CampResponse = {
+  ok?: boolean;
+  saved?: boolean;
+  keeperAllocations?: CampAllocations;
+  notificationStatus?: MailStatus;
+  confirmationStatus?: MailStatus;
+  mailMode?: 'live' | 'test';
+};
+
+export function savedCampReceipt(result: CampResponse, httpOk: boolean) {
+  // A failed club notification can return HTTP 503 after the places were allocated.
+  if (!result.saved && !(httpOk && result.ok)) return null;
+  if (result.mailMode === 'test') {
+    return { message: 'Testanmeldung gespeichert. Es wurde kein echter Platz belegt und keine Bestätigung an die angegebene Adresse versendet.', needsContact: false };
+  }
+
+  const lines = [campReceipt(result.keeperAllocations), ''];
+  const clubFailed = result.notificationStatus === 'fehler' || !httpOk || result.ok === false;
+  const confirmationFailed = result.confirmationStatus === 'fehler';
+  if (result.confirmationStatus === 'versendet') {
+    lines.push('Wir haben euch die Anmeldebestätigung per E-Mail geschickt.');
+  } else if (confirmationFailed) {
+    lines.push('Wir konnten euch die Anmeldebestätigung nicht per E-Mail schicken.');
+  }
+  if (clubFailed) lines.push('Die E-Mail an das Organisationsteam konnte nicht versendet werden.');
+
+  const needsContact = clubFailed || confirmationFailed;
+  if (needsContact) {
+    lines.push('Eure Anmeldung ist gespeichert. Bitte meldet euch bei uns und sendet das Formular nicht erneut ab.');
+  } else if (Object.values(result.keeperAllocations ?? {}).includes('waiting')) {
+    lines.push('Wir melden uns, wenn ein Platz frei wird.');
+  }
+
+  lines.push('Bitte zahlt erst, wenn ihr die gesonderten Zahlungshinweise vom BSV erhalten habt.');
+  return { message: lines.join('\n'), needsContact };
+}
+
 // The homepage card and the registration page show the same public availability.
 export async function refreshCampPlaces(): Promise<CampPlaces | null> {
   const url = new URL(campEndpoint, location.href);

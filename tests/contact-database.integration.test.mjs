@@ -9,6 +9,8 @@ import postgres from 'postgres';
 import { makeCampRequest } from '../src/utils/torwarttage.ts';
 import {withContactDatabase} from '../supabase/functions/contact-request/database.mjs';
 import {buildEventConfirmation,deliverEventConfirmation} from '../supabase/functions/_shared/event-confirmation.mjs';
+import {resolveContactRecipients} from '../supabase/functions/contact-request/recipients.mjs';
+import {deliverKeeperRegistration} from '../supabase/functions/contact-request/torwarttage-registration.mjs';
 import {applyTeamAllocation} from '../supabase/functions/contact-request/team-allocation.mjs';
 import {tournamentPayment} from '../supabase/functions/_shared/tournament-payment.mjs';
 import {BAMBINI_EVENT} from '../supabase/functions/_shared/bambini-event.mjs';
@@ -34,11 +36,16 @@ test('complete HTTP submission stores contact data through the real driver and p
    );
    create table if not exists public.contact_captcha_challenges(id uuid primary key default gen_random_uuid(),antwort integer,expires_at timestamptz default now()+interval '10 minutes');
    create table if not exists public.gst_anmeldungen(id uuid primary key default gen_random_uuid());
-   create table if not exists public.contact_empfaenger(schluessel text primary key,email text,weitere_emails text[],bezeichnung text,aktiv boolean);
+   create table if not exists public.contact_empfaenger(schluessel text primary key,email text,weitere_emails text[],bezeichnung text,aktiv boolean default true);
    grant usage on schema public to service_role;
    grant select,insert,update,delete on public.contact_anfragen,public.contact_captcha_challenges,public.contact_empfaenger to service_role;
-   insert into public.contact_empfaenger values('general','one@example.invalid',array[]::text[],'Kontakt',true) on conflict (schluessel) do update set weitere_emails=excluded.weitere_emails;
+   insert into public.contact_empfaenger values
+    ('general','one@example.invalid',array[]::text[],'Kontakt',true),
+    ('goalkeeping','keeper@example.invalid',array[]::text[],'Torwarttraining',true),
+    ('youth-leadership','youth@example.invalid',array[]::text[],'Jugendleitung',true)
+   on conflict (schluessel) do update set weitere_emails=excluded.weitere_emails;
   `);
+  await sql.unsafe(readFileSync(new URL('../supabase/setup/torwarttage-2027.sql',import.meta.url),'utf8'));
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261025164806_event_registration_confirmations.sql',import.meta.url),'utf8'));
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261025182534_event_team_rosters.sql',import.meta.url),'utf8'));
   await sql.unsafe(readFileSync(new URL('../supabase/migrations/20261105100858_event_roster_time_preferences.sql',import.meta.url),'utf8'));
@@ -59,13 +66,16 @@ test('complete HTTP submission stores contact data through the real driver and p
   runInNewContext(source,{
    Request,Response,URL,crypto,console,withContactDatabase,createClient:()=>rest,postgres:()=>sql,
    BAMBINI_EVENT,URMEL_EVENT,GIRLS_CUP_EVENT,getBambiniRouting,BAMBINI_SUCCESS_MESSAGE,prepareBambiniRegistration,
-   buildEventConfirmation,deliverEventConfirmation,applyTeamAllocation,
+   buildEventConfirmation,deliverEventConfirmation,applyTeamAllocation,deliverKeeperRegistration,resolveContactRecipients,
    TOURNAMENT_NOTIFICATION_RECIPIENT,buildTournamentNotification,deliverTournamentNotification,
    loadYouthSponsors:async()=>[],
    tournamentPayment,
    Deno:{env:{get:key=>({SUPABASE_URL:'https://example.org',SUPABASE_SERVICE_ROLE_KEY:'test-only',SUPABASE_DB_URL:databaseUrl,ALLOWED_ORIGINS:'https://bsvnordstern.de'})[key]},serve:fn=>{handle=fn}},
-   getEmailRuntimeConfig:()=>({mode:'test'}),sendEmail:async mail=>{mails.push(mail);return {id:'provider-id',mode:'test'}},
-   resolveContactRecipients:async({db})=>{const {data,error}=await db.from('contact_empfaenger').select('email, weitere_emails, bezeichnung').eq('schluessel','general').eq('aktiv',true).maybeSingle();if(error)throw error;return {bezeichnung:data.bezeichnung,emails:[data.email,...data.weitere_emails]}},
+   getEmailRuntimeConfig:()=>({mode:'test'}),
+   sendEmail:async mail=>{
+    mails.push(mail);
+    return {id:Array.isArray(mail.to)&&mail.to[0]==='keeper@example.invalid'?'club-id':'provider-id',mode:'test'};
+   },
   });
   const headers={Origin:'https://bsvnordstern.de','Content-Type':'application/json'};
   const challenge=await handle(new Request('https://example.org/contact-request',{headers}));assert.equal(challenge.status,200);
@@ -113,7 +123,42 @@ test('complete HTTP submission stores contact data through the real driver and p
    return handle(new Request('https://example.org/contact-request',{method:'POST',headers,body:JSON.stringify(body)}));
   };
   assert.deepEqual(await availability(),{ok:true,basic:true,top:true});
-  for(let n=0;n<9;n++) assert.equal((await submitCamp('both')).status,201);
+  const register=async(days,expected)=>{
+   const sent=mails.length;
+   const response=await submitCamp(days);
+   const result=await response.json();
+   assert.equal(response.status,201,JSON.stringify(result));
+   assert.equal(result.saved,true);
+   assert.deepEqual(result.keeperAllocations,expected);
+   assert.equal(result.notificationStatus,'versendet');
+   assert.equal(result.confirmationStatus,'versendet');
+   const outgoing=mails.slice(sent);
+   assert.equal(outgoing.length,2);
+   const notice=outgoing.find(mail=>Array.isArray(mail.to));
+   const receipt=outgoing.find(mail=>mail.to===values.email);
+   assert.deepEqual(notice?.to,['keeper@example.invalid','youth@example.invalid']);
+   assert.equal(notice.reply_to,values.email);
+   assert.equal(receipt?.reply_to,'keeper@example.invalid');
+   for(const mail of outgoing){
+    assert.match(mail.subject,/Nordstern Torwarttage 2027/);
+    assert.equal(/Warteliste/i.test(mail.subject),Object.values(expected).includes('waiting'));
+    assert.doesNotMatch([mail.subject,mail.html,mail.text].join(' '),/Kontaktanfrage|Neue Anfrage/i);
+    for(const [day,date] of Object.entries({basic:'BASIC · 30. März 2027',top:'TOP · 31. März 2027'})){
+     assert.equal(mail.subject.includes(day.toUpperCase()),day in expected);
+     if(day in expected){
+      const label=expected[day]==='waiting'?'Warteliste':'Platz reserviert';
+      const line=mail.text.split('\n').find(line=>line.includes(date));
+      assert.ok(line?.includes(label),date+' – '+label);
+      assert.ok(mail.html.includes(date)&&mail.html.includes(label));
+     }
+    }
+   }
+   const [stored]=await sql`select * from public.contact_anfragen where id=${result.inquiryId}`;
+   assert.equal(stored.benachrichtigung_status,'versendet');assert.equal(stored.resend_id,'club-id');
+   assert.equal(stored.bestaetigung_status,'versendet');assert.equal(stored.bestaetigung_resend_id,'provider-id');
+   return result.inquiryId;
+  };
+  for(let n=0;n<9;n++) await register('both',{basic:'reserved',top:'reserved'});
   const contenders=postgres(databaseUrl,{prepare:false,max:4});
   try {
    const contact={thema:'torwarttage-2027',routing_schluessel:'torwarttage-2027',nachricht:campPayload('top').message};
@@ -125,26 +170,11 @@ test('complete HTTP submission stores contact data through the real driver and p
    assert.deepEqual(race.sort(),['reserved','waiting','waiting','waiting']);
   } finally {await contenders.end({timeout:1})}
   assert.deepEqual(await availability(),{ok:true,basic:true,top:false});
-  const sent=mails.length;
-  const register=async(days,expected)=>{
-   const response=await submitCamp(days);
-   assert.equal(response.status,201);
-   const result=await response.json();
-   assert.equal(result.saved,true);
-   assert.deepEqual(result.keeperAllocations,expected);
-   const mail=mails.at(-1);
-   assert.match(mail.subject,/^\[Warteliste\]/);
-   for(const [day,status] of Object.entries(expected)){
-    assert.ok(mail.html.includes(day.toUpperCase()+' · '+(status==='waiting'?'Ausgebucht – Warteliste':'Platz reserviert')));
-   }
-   return result.inquiryId;
-  };
   const mixed=await register('both',{basic:'reserved',top:'waiting'});
   assert.deepEqual(await availability(),{ok:true,basic:false,top:false});
   const firstBasic=await register('basic',{basic:'waiting'});
   await register('top',{top:'waiting'});
   const both=await register('both',{basic:'waiting',top:'waiting'});
-  assert.equal(mails.length,sent+4);
   assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_slots`)[0].n,20);
   assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_waitlist`)[0].n,8);
   assert.deepEqual((await sql`select public.get_torwarttage_2027_availability('live') as free`)[0].free,{basic:true,top:true});
@@ -157,6 +187,6 @@ test('complete HTTP submission stores contact data through the real driver and p
   assert.deepEqual(queue.map(row=>row.inquiry_id),[firstBasic,both,lastBasic]);
   await sql`delete from public.torwarttage_2027_waitlist where camp_day='basic'`;
   assert.deepEqual(await availability(),{ok:true,basic:true,top:false});
-  assert.deepEqual((await (await submitCamp('basic')).json()).keeperAllocations,{basic:'reserved'});
+  await register('basic',{basic:'reserved'});
  }finally{await sql.end({timeout:1})}
 });

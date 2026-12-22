@@ -6,6 +6,7 @@ import { getEmailRuntimeConfig, sendEmail } from '../_shared/email-service.ts';
 import { buildEventConfirmation, deliverEventConfirmation } from '../_shared/event-confirmation.mjs';
 import { loadYouthSponsors } from '../_shared/youth-sponsors.mjs';
 import { tournamentPayment } from '../_shared/tournament-payment.mjs';
+import { deliverKeeperRegistration } from './torwarttage-registration.mjs';
 import { resolveContactRecipients } from './recipients.mjs';
 import { BAMBINI_EVENT } from '../_shared/bambini-event.mjs';
 import { GIRLS_CUP_EVENT } from '../_shared/girls-cup-event.mjs';
@@ -276,15 +277,25 @@ Deno.serve(async (request) => {
   }
 
   const inquiryId = inquiry.id as string;
+  if (keeperDays) {
+    const keeperAllocations = inquiry.allocations;
+    const { notificationStatus, confirmationStatus } = await deliverKeeperRegistration({
+      db: supabase, mode: emailConfig.mode, sendEmail,
+      id: inquiryId, allocations: keeperAllocations, recipients: recipient.emails,
+      firstName, lastName, email, phone, message, sponsors: await loadYouthSponsors(),
+    });
+    const ok = notificationStatus === 'versendet';
+    return json({
+      ok, saved: true, mailMode: emailConfig.mode, notificationStatus, confirmationStatus, inquiryId, keeperAllocations,
+      message: !ok || confirmationStatus === 'fehler'
+        ? 'Die Anmeldung ist gespeichert. Beim E-Mail-Versand gab es ein Problem. Bitte sendet die Anmeldung nicht erneut ab.'
+        : 'Vielen Dank! Eure Anmeldung zu den Nordstern Torwarttagen ist eingegangen.',
+    }, ok ? 201 : 503, origin);
+  }
+
   if (girlsRegistration) teamRegistration = applyTeamAllocation(girlsRegistration, inquiry.allocations);
   else if (bambini && topic === BAMBINI_EVENT.topic) teamRegistration = applyTeamAllocation(bambini, inquiry.allocations, BAMBINI_EVENT);
-  const keeperAllocations = keeperDays ? inquiry.allocations : undefined;
-  const subjectPrefix = keeperAllocations && Object.values(keeperAllocations).includes('waiting') ? '[Warteliste] ' : '';
-  const keeperStatus = ['basic', 'top']
-    .filter(day => keeperAllocations?.[day])
-    .map(day => `${day.toUpperCase()} · ${keeperAllocations[day] === 'waiting' ? 'Ausgebucht – Warteliste' : 'Platz reserviert'}`)
-    .join('\n');
-  const allocatedMessage = keeperStatus ? `${keeperStatus}\n\n${message}` : teamRegistration?.message ?? message;
+  const allocatedMessage = teamRegistration?.message ?? message;
   const safeMessage = escapeHtml(allocatedMessage).replaceAll('\n', '<br>');
   const safeFullName = `${escapeHtml(firstName)} ${escapeHtml(lastName)}`;
   const friendlyMatchRows = routing.requestType === 'freundschaftsspiel'
@@ -310,7 +321,7 @@ Deno.serve(async (request) => {
       const emailResult = await sendEmail({
         to: recipient.emails,
         reply_to: email,
-        subject: `${subjectPrefix}BSV Nordstern Kontaktanfrage: ${routing.inquiryLabel} von ${firstName.replace(/[\r\n]/g, ' ')} ${lastName.replace(/[\r\n]/g, ' ')}`,
+        subject: `BSV Nordstern Kontaktanfrage: ${routing.inquiryLabel} von ${firstName.replace(/[\r\n]/g, ' ')} ${lastName.replace(/[\r\n]/g, ' ')}`,
         html: `
           <div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222">
             <h2>Neue Anfrage über bsvnordstern.de</h2>
@@ -388,8 +399,7 @@ Deno.serve(async (request) => {
       saved: true,
       notificationStatus: 'fehler',
       confirmationStatus,
-      keeperAllocations,
-      message: teamRegistration || keeperDays
+      message: teamRegistration
         ? 'Eure Anmeldung wurde gespeichert, aber die E-Mail an die Organisation konnte nicht versendet werden. Bitte meldet euch über den Kontakt zur Organisation. Sendet die Anmeldung nicht erneut ab.'
         : 'Deine Anfrage wurde gespeichert, die E-Mail konnte aber noch nicht versendet werden. Bitte versuche es später erneut.',
     }, 503, origin);
@@ -397,9 +407,9 @@ Deno.serve(async (request) => {
 
   const successMessage = teamRegistration?.successMessage ?? (bambini ? BAMBINI_SUCCESS_MESSAGE : girlsRegistration ? GIRLS_CUP_SUCCESS_MESSAGE : 'Vielen Dank! Deine Nachricht wurde erfolgreich gesendet.');
   return json({
-    ok: true, saved: true, mailMode: emailConfig.mode, notificationStatus, confirmationStatus, inquiryId, keeperAllocations,
+    ok: true, saved: true, mailMode: emailConfig.mode, notificationStatus, confirmationStatus, inquiryId,
     message: confirmationStatus === 'fehler'
       ? `${successMessage} Die Bestätigungsmail konnte leider nicht versendet werden. Eure Anmeldung ist gespeichert; bitte sendet sie nicht erneut ab. Bei Rückfragen erreicht ihr Jérôme Ernsberger über unsere Kontaktseite.`
-      : keeperStatus || successMessage,
+      : successMessage,
   }, 201, origin);
 });

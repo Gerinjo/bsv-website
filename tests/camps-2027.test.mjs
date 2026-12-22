@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { goalkeeperCamp, jakoCamp } from '../src/data/camps.ts';
 import { keeperSchedules } from '../src/data/torwarttageSchedule.ts';
-import { campNotice, campOptions, campRates, campReceipt, makeCampRequest, waitingLabel } from '../src/utils/torwarttage.ts';
+import { campNotice, campOptions, campRates, campReceipt, makeCampRequest, savedCampReceipt, waitingLabel } from '../src/utils/torwarttage.ts';
 import { upcomingYouthEvents } from '../src/utils/upcoming-youth-events.ts';
 
 const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
@@ -132,4 +132,41 @@ test('the Torwarttage list each sold-out day and display the final allocation af
     assert.ok(receipt.includes(other.toUpperCase() + ' · Ein Platz'));
   }
   assert.doesNotMatch(campReceipt({ top: 'waiting' }), /reserviert|BASIC/);
+});
+
+test('the camp receipt distinguishes email confirmation from payment instructions and lists both allocations', () => {
+  const result = {
+    saved: true, ok: true, mailMode: 'live', keeperAllocations: { basic: 'reserved', top: 'waiting' },
+    notificationStatus: 'versendet', confirmationStatus: 'versendet',
+  };
+  const receipt = savedCampReceipt(result, true);
+  assert.equal(receipt.needsContact, false);
+  assert.match(receipt.message, /BASIC .*reserviert/);
+  assert.match(receipt.message, /TOP .*Warteliste/);
+  assert.match(receipt.message, /Anmeldebestätigung per E-Mail geschickt/);
+  assert.match(receipt.message, /wenn ein Platz frei wird/);
+  assert.match(receipt.message, /gesonderten Zahlungshinweise/);
+  const old = savedCampReceipt({ ok: true, keeperAllocations: { basic: 'reserved' } }, true);
+  assert.doesNotMatch(old.message, /E-Mail|Warteliste|frei wird/);
+  const simulated = savedCampReceipt({ ...result, mailMode: 'test' }, true);
+  assert.match(simulated.message, /Testanmeldung/);
+  assert.doesNotMatch(simulated.message, /reserviert|per E-Mail geschickt/);
+});
+
+test('saved camp registrations remain final when one or both notifications fail', () => {
+  for (const [clubFailed, confirmationFailed] of [[false, true], [true, false], [true, true]]) {
+    const receipt = savedCampReceipt({
+      saved: true, ok: !clubFailed, mailMode: 'live', keeperAllocations: { top: 'waiting' },
+      notificationStatus: clubFailed ? 'fehler' : 'versendet',
+      confirmationStatus: confirmationFailed ? 'fehler' : 'versendet',
+    }, !clubFailed);
+    assert.equal(receipt.needsContact, true);
+    assert.match(receipt.message, /TOP .*Warteliste/);
+    assert.match(receipt.message, /gespeichert.*nicht erneut/);
+    assert.equal(receipt.message.includes('Organisationsteam'), clubFailed);
+    assert.equal(receipt.message.includes('nicht per E-Mail schicken'), confirmationFailed);
+    assert.equal(receipt.message.includes('per E-Mail geschickt'), !confirmationFailed);
+  }
+  assert.equal(savedCampReceipt({ saved: true, ok: false }, false).needsContact, true);
+  assert.equal(savedCampReceipt({ saved: false, ok: false }, false), null);
 });

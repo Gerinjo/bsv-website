@@ -73,11 +73,12 @@ const early = rates === earlyRates;
     <button class="send" type="submit" disabled><span data-submit-label>Anmeldung an den BSV senden</span> <span aria-hidden="true">↗</span></button>
   </fieldset>
   <p role="status" tabindex="-1" aria-live="polite"></p>
+  <a hidden data-camp-contact href={withBase('/kontakt?thema=goalkeeping')}>Stefan Gastaudo kontaktieren →</a>
   <noscript>Bitte aktiviert JavaScript für den Spamschutz.</noscript>
 </form>
 
 <script>
-  import { campNotice, campOptions, campRates, campReceipt, earlyRates, makeCampRequest, refreshCampPlaces, waitingLabel, watchCampRates, type CampPlaces } from '../utils/torwarttage';
+  import { campNotice, campOptions, campRates, earlyRates, makeCampRequest, refreshCampPlaces, savedCampReceipt, waitingLabel, watchCampRates, type CampPlaces } from '../utils/torwarttage';
   const form = document.querySelector<HTMLFormElement>('[data-keeper-form]');
   if (form) {
     const endpoint = form.dataset.endpoint!;
@@ -85,6 +86,7 @@ const early = rates === earlyRates;
     const token = form.querySelector<HTMLInputElement>('[name="captchaToken"]')!;
     const answer = form.querySelector<HTMLInputElement>('[name="captchaAnswer"]')!;
     const status = form.querySelector<HTMLElement>('[role="status"]')!;
+    const contact = form.querySelector<HTMLAnchorElement>('[data-camp-contact]')!;
     const send = form.querySelector<HTMLButtonElement>('.send')!;
     const reload = form.querySelector<HTMLButtonElement>('.reload')!;
     const availability = form.querySelector<HTMLElement>('[data-availability]')!;
@@ -183,14 +185,13 @@ const early = rates === earlyRates;
       try {
         const response = await fetch(endpoint, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload), signal: AbortSignal.timeout(35000),
+          body: JSON.stringify(payload), signal: AbortSignal.timeout(45000),
         });
         const result = await response.json();
-        if (result.saved || (response.ok && result.ok)) {
-          const nextSteps = response.ok && result.ok
-            ? 'Stefan Gastaudo und die Jugendleitung melden sich bei euch. Bitte zahlt erst nach der Bestätigung durch den BSV.'
-            : 'Die Weiterleitung ist fehlgeschlagen. Bitte meldet euch über die Kontaktseite und sendet das Formular nicht erneut ab.';
-          status.textContent = `${campReceipt(result.keeperAllocations)}\n\n${nextSteps}`;
+        const receipt = savedCampReceipt(result, response.ok);
+        if (receipt) {
+          status.textContent = receipt.message;
+          contact.hidden = !receipt.needsContact;
           form.reset();
           form.querySelectorAll('fieldset').forEach(section => { section.disabled = true; section.hidden = true; });
           form.querySelector('p')!.hidden = true;
