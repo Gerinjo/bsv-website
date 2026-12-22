@@ -4,6 +4,8 @@ import { withMembershipDatabase } from './database.mjs';
 import { getEmailRuntimeConfig, sendEmail, type EmailAttachment } from '../_shared/email-service.ts';
 import { collectRecipientEmails, getMembershipRoutingKeys } from '../_shared/membership-routing.mjs';
 import { queueMembershipNewsletter } from '../_shared/membership-newsletter.mjs';
+import { loadYouthPromotions } from '../_shared/youth-promotions.mjs';
+import { withMembershipPromotions } from './youth-promotions.mjs';
 import { isTrainerEmail, getTrainerEmailRecipient, getTrainerEmailMode, TRAINER_TEST_RECIPIENT } from '../_shared/trainer-onboarding-email.mjs';
 
 import {prepareTrainerOnboarding,acceptTrainerOnboarding} from '../_shared/trainer-suite-onboarding.mjs';
@@ -187,13 +189,15 @@ Deno.serve(async (request) => {
   }
 
   try {
+    const content = messageType === 'applicant' && body.youthApplicant === true
+      ? await withMembershipPromotions(body, { html, text: plainText }, loadYouthPromotions)
+      : { html, text: plainText };
     const result = await sendEmail({
       to: recipient,
       bcc: copyRecipient,
       reply_to: replyTo || undefined,
       subject,
-      html,
-      text: plainText,
+      ...content,
       attachments,
     }, trainerMail
       ? {

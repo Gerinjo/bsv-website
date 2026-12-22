@@ -769,9 +769,10 @@ if (count($allAttachments) > 12 || array_sum(array_map(function ($file) { return
 }
 
 $htmlEscape = function ($text) { return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
+$youthApplicant = $isMinor || $isYouthFootball;
 $emailSubscriptionRequested = $emailNewsletterAccepted || $emailGeneralInfoAccepted;
 $newsletterStatus = $emailSubscriptionRequested ? 'unavailable' : 'not_requested';
-$sendMail = function ($messageType, $to, $subject, $textBody, $files, $replyTo, $htmlBody = null, $routingKey = '') use ($mailBridgeEndpoint, $mailBridgeSecret, $htmlEscape, $applicationNumber, $emailNewsletterAccepted, $emailGeneralInfoAccepted, $emailSubscriptionRequested, &$newsletterStatus, $membershipAlert, &$membershipProcessingStage) {
+$sendMail = function ($messageType, $to, $subject, $textBody, $files, $replyTo, $htmlBody = null, $routingKey = '') use ($mailBridgeEndpoint, $mailBridgeSecret, $htmlEscape, $applicationNumber, $emailNewsletterAccepted, $emailGeneralInfoAccepted, $emailSubscriptionRequested, $youthApplicant, $foerdervereinMembership, &$newsletterStatus, $membershipAlert, &$membershipProcessingStage) {
     $membershipProcessingStage = $messageType;
     $deliveryFailed = function ($reason, $httpStatus = 0, $curlCode = 0) use ($messageType, $applicationNumber, $membershipAlert) {
         // Never log request/response bodies: they can contain membership data,
@@ -820,7 +821,9 @@ $sendMail = function ($messageType, $to, $subject, $textBody, $files, $replyTo, 
         'emailNewsletterAccepted' => $messageType === 'applicant' && $emailNewsletterAccepted,
         'emailGeneralInfoAccepted' => $messageType === 'applicant' && $emailGeneralInfoAccepted,
         'attachments' => $encodedFiles,
-    ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    ) + ($messageType === 'applicant' && $youthApplicant
+        ? array('youthApplicant' => true, 'supporterRequested' => $foerdervereinMembership)
+        : array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($payload === false) return $deliveryFailed('invalid_message_encoding');
 
     $request = curl_init($mailBridgeEndpoint);
@@ -1063,7 +1066,9 @@ $buildSponsorFooter = function ($records, $forYouth) use ($siteBase, $htmlEscape
     $thanks = $forYouth
         ? 'Danke an unsere Jugendsponsoren! Sie unterstützen Training, Teamgeist und die Entwicklung unserer jungen Spielerinnen und Spieler.'
         : 'Danke an unsere Sponsoren! Ihre Unterstützung macht Sport und Gemeinschaft beim BSV Nordstern möglich.';
-    $html = '<tr><td style="padding:24px;background:#f8faf8;border-top:3px solid #f4d638;text-align:center;">' .
+    $sponsorBackground = $forYouth ? '#ffffff' : '#f8faf8';
+    $html = ($forYouth ? '<tr data-bsv-email-sponsors="youth">' : '<tr>') .
+        '<td bgcolor="' . $sponsorBackground . '" style="padding:24px;background:' . $sponsorBackground . ';border-top:3px solid #f4d638;text-align:center;">' .
         '<h2 style="margin:0 0 10px;color:#164f32;font-size:18px;">Gemeinsam für den BSV</h2>' .
         '<p style="margin:0 0 16px;color:#3f5146;font-size:13px;line-height:1.6;">' . $htmlEscape($thanks) . '</p>';
     $text = "\nUNSERE SPONSOREN\n" . $thanks . "\n";
@@ -1092,7 +1097,10 @@ $buildSponsorFooter = function ($records, $forYouth) use ($siteBase, $htmlEscape
     $text .= 'Alle Sponsoren auf unserer Website: ' . $partnersUrl . "\n";
     return array('html' => $html, 'text' => $text);
 };
-$sponsorFooter = $buildSponsorFooter($loadSponsorRecords(), $isYouthFootball);
+$sponsorFooter = $buildSponsorFooter($loadSponsorRecords(), $youthApplicant);
+// The authenticated mail bridge may replace only the original supporter invitation.
+$promotionStart = $youthApplicant ? '<!--bsv-youth-promotions-->' : '';
+$promotionEnd = $youthApplicant ? '<!--/bsv-youth-promotions-->' : '';
 
 $applicantSubject = 'Willkommen beim BSV – Antrag von ' . $memberName . ' eingegangen';
 $applicantText = $greeting . "\n\n" .
@@ -1145,10 +1153,12 @@ $applicantText .= "DEN VEREIN KENNENLERNEN\n" .
     ($isYouthFootball ? $textLink('Kontakt Jugendleitung', $siteBase . '/kontakt/?thema=youth') : '') .
     $textLink('Allgemeiner Kontakt', $siteBase . '/kontakt/?thema=general') . "\n" .
     $sponsorFooter['text'] . "\n" .
+    $promotionStart .
     "FÖRDERVEREIN\n" .
     "Der Förderverein unterstützt unter anderem Bälle, Tore, Trainingsmaterialien, Mannschaftsveranstaltungen und weitere Projekte. Jeder Beitrag kommt dem Sport und der Vereinsgemeinschaft zugute.\n" .
     $textLink('Förderverein kennenlernen', $siteBase . '/foerderverein/') .
     (!$foerdervereinMembership ? $textLink('Mitgliedsantrag Förderverein', $siteBase . '/foerderverein/mitglied-werden/') : '') . "\n" .
+    $promotionEnd .
     "DEINE AUSWAHL ZUR E-MAIL-KOMMUNIKATION\n" .
     $emailConsentSummary .
     ($emailSubscriptionRequested ? "Für deine ausgewählten E-Mail-Angebote erhältst du eine gemeinsame Verifizierungsmail mit einem Bestätigungslink. Ein Klick bestätigt deine Auswahl – auch wenn du Newsletter und Vereinsinformationen angekreuzt hast. Bereits bestätigte Angebote musst du nicht erneut bestätigen.\n" : '') .
@@ -1163,7 +1173,7 @@ $footballHtml = '';
 if ($isFootball) {
     $footballHtml =
         '<tr><td style="padding:0 36px 28px;">' .
-            '<h2 style="margin:0 0 12px;color:#164f32;font-size:21px;">Mannschaftsorganisation</h2>' .
+            '<h2 style="margin:0 0 12px;color:#164f32;font-size:21px;">Mannschafts&shy;organisation</h2>' .
             '<p style="margin:0 0 22px;line-height:1.65;color:#3f5146;">Das Trainerteam informiert dich darüber, welche Anwendung oder Gruppe für deine Mannschaft genutzt wird. Bitte sage dort möglichst frühzeitig zu oder ab. Das erleichtert die Planung erheblich.</p>' .
             '<h2 style="margin:0 0 12px;color:#164f32;font-size:21px;">Vereinskleidung</h2>' .
             '<p style="margin:0 0 14px;line-height:1.65;color:#3f5146;">' .
@@ -1246,12 +1256,14 @@ $footballHtml .
 $linkButtonsHtml .
 '</td></tr>' .
 $sponsorFooter['html'] .
+$promotionStart .
 '<tr><td style="padding:28px 36px;background:#092f20;color:#ffffff;">' .
 '<h2 style="margin:0 0 12px;color:#f4d638;font-size:21px;">Förderverein</h2>' .
 '<p style="margin:0 0 16px;line-height:1.65;color:#d3dfd7;">Der Förderverein unterstützt Bälle, Tore, Trainingsmaterialien, Mannschaftsveranstaltungen und weitere Projekte. Jeder Beitrag kommt dem Sport und der Vereinsgemeinschaft zugute.</p>' .
 $linkButton('Förderverein kennenlernen', $siteBase . '/foerderverein/') .
 (!$foerdervereinMembership ? $linkButton('Mitgliedsantrag Förderverein', $siteBase . '/foerderverein/mitglied-werden/') : '') .
 '</td></tr>' .
+$promotionEnd .
 '<tr><td style="padding:28px 36px;">' .
 '<h2 style="margin:0 0 12px;color:#164f32;font-size:21px;">Deine Auswahl zur E-Mail-Kommunikation</h2>' .
 '<p style="margin:0;line-height:1.75;color:#3f5146;">Allgemeine Vereinsinformationen: <strong>' . $htmlEscape($yesNo($emailGeneralInfoAccepted)) . '</strong><br>' .
@@ -1273,8 +1285,11 @@ if ($foerdervereinMembership) {
             ? 'Der Antrag wurde an den Förderverein übermittelt. Der Förderverein prüft deine Anmeldung.'
             : 'Die direkte Weiterleitung an den Förderverein ist fehlgeschlagen. Beide Anträge liegen der Mitgliederverwaltung vor; sie wurde um Weiterleitung gebeten. Bitte sende keinen zweiten Antrag. Bei Rückfragen wende dich mit der Antragsnummer an info@bsvnordstern.de.');
     $applicantText = $foerdervereinConfirmation . "\n\n" . $applicantText;
-    $applicantHtml = str_replace('<h2 style="margin:0 0 12px;color:#f4d638;font-size:21px;">Förderverein</h2>',
-        '<h2 style="margin:0 0 12px;color:#f4d638;font-size:21px;">Dein Fördervereinsantrag</h2><p style="line-height:1.7;color:#ffffff;">' . $htmlEscape($foerdervereinConfirmation) . '</p>', $applicantHtml);
+    $supporterStatus = '<h2 style="margin:0 0 12px;color:#f4d638;font-size:21px;">Dein Fördervereinsantrag</h2><p style="line-height:1.7;color:#ffffff;">' . $htmlEscape($foerdervereinConfirmation) . '</p>';
+    // Keep the submitted request and any forwarding failure outside the optional invitation.
+    $applicantHtml = $youthApplicant
+        ? str_replace($promotionEnd, $promotionEnd . '<tr><td style="padding:28px 36px;background:#092f20;color:#ffffff;">' . $supporterStatus . '</td></tr>', $applicantHtml)
+        : str_replace('<h2 style="margin:0 0 12px;color:#f4d638;font-size:21px;">Förderverein</h2>', $supporterStatus, $applicantHtml);
 }
 $applicantSent = $sendMail(
     'applicant',

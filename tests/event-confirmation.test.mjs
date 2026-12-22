@@ -1,3 +1,4 @@
+import { buildYouthPromotions } from '../supabase/functions/_shared/youth-promotions.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from 'cheerio';
@@ -38,29 +39,31 @@ test('announcements expire after the last event day in Berlin', () => {
   assert.deepEqual(getOtherTournaments('', new Date('2028-01-01T12:00:00Z')), []);
 });
 
-test('HTML and text confirmations announce the same other tournaments with direct links', () => {
+test('HTML and text confirmations announce the same other events with direct links', () => {
+  const events = ['bodensee-indoor-girls-cup','urmel-cup','torwartcamp'].map(id => ({
+    id, title: id, href: '/erlebnis/' + id, image: 'https://bsvnordstern.de/images/email/jugend/' + id + '.jpg',
+    isoDate: '2027-03-30', endDate: '2027-03-31', soldOut: false,
+  }));
   const mail = buildEventConfirmation({
     event: { ...GIRLS_CUP_EVENT, url: girlsUrl }, firstName: 'Mara', lastName: 'Muster',
-    email: 'trainer@example.org', phone: '07732 123456', details: [['Verein', 'FC Testverein']], reference: 'one-registration', now,
+    email: 'trainer@example.org', phone: '07732 123456', details: [['Verein', 'FC Testverein']], reference: 'one-registration',
+    promotions: buildYouthPromotions({ events, currentEventUrl: girlsUrl, now }),
   });
   const $ = load(mail.html);
-  const section = $('h2').filter((_, element) => $(element).text() === 'Unsere weiteren Turniere').parent();
-  assert.ok(section.length);
-  for (const event of getOtherTournaments(girlsUrl, now)) {
-    assert.ok(section.text().includes(event.title));
-    assert.ok(section.text().includes(event.date));
-    const card = section.find('h3').filter((_, heading) => $(heading).text() === event.title).closest('.tournament-card');
-    assert.equal(card.find(`a[href="${event.url}"]`).length, 1);
-    assert.equal(card.find('img').attr('src'), event.image.src);
-    assert.equal(card.find('.tournament-copy').next('.tournament-image-cell').find('img').attr('width'), '132');
+  const section = $('[data-bsv-youth-promotions]');
+  assert.equal(section.find('.youth-banner').length, 2);
+  assert.equal(section.find(`a[href="${girlsUrl}"]`).length, 0);
+  for (const event of events.slice(1)) {
+    const url = 'https://bsvnordstern.de' + event.href + '/';
+    const card = section.find(`a[href="${url}"]`);
+    assert.ok(card.text().includes(event.title));
+    assert.ok(card.text().includes('30.–31. März 2027'));
+    assert.equal(card.find('img').attr('src'), event.image);
     assert.ok(card.find('img').attr('alt'));
-    assert.ok(mail.text.includes(event.url));
+    assert.ok(mail.text.includes(url));
   }
-  assert.ok(!section.text().includes(GIRLS_CUP_EVENT.title));
   assert.ok(!mail.text.includes('Grundschulturnier'));
   assert.ok(!mail.html.includes('/gst2027/'));
-  assert.ok(mail.text.includes('Urmel Bambini Cup 2027 – Kinder spielen für Kinder'));
-  assert.match(section.find('img[alt*="Urmel"]').attr('src'), /urmel-drache\.png$/);
   const summary = $('.registration-summary');
   assert.equal(summary.find('.registration-details').next('.registration-art').find('img').attr('src'), 'https://bsvnordstern.de/images/events/bodensee-indoor-girls-cup-2027-motiv.jpg');
   assert.equal(summary.find('caption').text(), 'Eure Anmeldedaten');

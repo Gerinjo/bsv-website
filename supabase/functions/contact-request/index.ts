@@ -5,10 +5,12 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getEmailRuntimeConfig, sendEmail } from '../_shared/email-service.ts';
 import { buildEventConfirmation, deliverEventConfirmation } from '../_shared/event-confirmation.mjs';
 import { loadYouthSponsors } from '../_shared/youth-sponsors.mjs';
+import { loadYouthPromotions } from '../_shared/youth-promotions.mjs';
 import { tournamentPayment } from '../_shared/tournament-payment.mjs';
 import { prepareKeeperParticipant } from './torwarttage-participant.mjs';
 import { deliverKeeperRegistration } from './torwarttage-registration.mjs';
 import { resolveContactRecipients } from './recipients.mjs';
+import { buildYouthReceipt, shouldSendYouthReceipt } from './youth-receipt.mjs';
 import { BAMBINI_EVENT } from '../_shared/bambini-event.mjs';
 import { GIRLS_CUP_EVENT } from '../_shared/girls-cup-event.mjs';
 import { GIRLS_CUP_ROUTING, GIRLS_CUP_SUCCESS_MESSAGE, prepareGirlsCupRegistration } from './girls-cup-registration.mjs';
@@ -180,15 +182,26 @@ Deno.serve(async (request) => {
   const girlsRegistration = topic === GIRLS_CUP_EVENT.topic ? prepareGirlsCupRegistration(body) : null;
   if (girlsRegistration?.error) return json({ ok: false, message: girlsRegistration.error }, 422, origin);
   let teamRegistration = bambini ?? girlsRegistration;
-  const message = teamRegistration?.message ?? text(body.message, 5000);
+  let message = teamRegistration?.message ?? text(body.message, 5000);
   // The published form already sends the selected dates in the second line.
   const keeperDays = topic === keeperTopic ? keeperChoices.get(message.split('\n', 2)[1]?.trim()) : undefined;
   if (topic === keeperTopic && !keeperDays) {
     return json({ ok: false, message: 'Bitte wählt einen oder beide Camptage aus.' }, 422, origin);
   }
+  const giftVoucher = Boolean(keeperDays) && body.giftVoucher === true;
+  // Freeze both the tariff and the voucher design before any database or sponsor lookup.
+  const requestedAt = keeperDays ? new Date() : undefined;
   if (keeperDays) {
     const participant = prepareKeeperParticipant({ childName: body.childName, birthDate: body.birthDate, message });
     if (participant.error) return json({ ok: false, message: participant.error }, 422, origin);
+    const voucherNote = 'Geschenkgutschein gewünscht';
+    if (message.split('\n').some((line: string) => line.trim() === voucherNote)) {
+      return json({ ok: false, message: 'Bitte wählt den Geschenkgutschein im Formular aus.' }, 422, origin);
+    }
+    if (giftVoucher) {
+      message += '\n' + voucherNote;
+      if (message.length > 5000) return json({ ok: false, message: 'Die Anmeldedaten sind zu lang.' }, 422, origin);
+    }
   }
   const captchaToken = text(body.captchaToken, 80);
   const captchaAnswer = typeof body.captchaAnswer === 'number'
@@ -284,15 +297,19 @@ Deno.serve(async (request) => {
   const inquiryId = inquiry.id as string;
   if (keeperDays) {
     const keeperAllocations = inquiry.allocations;
-    const { notificationStatus, confirmationStatus } = await deliverKeeperRegistration({
+    const [sponsors, promotions] = await Promise.all([
+      loadYouthSponsors(), loadYouthPromotions({ currentEventUrl: '/erlebnis/torwartcamp/' }),
+    ]);
+    const { notificationStatus, confirmationStatus, voucherStatus } = await deliverKeeperRegistration({
       db: supabase, mode: emailConfig.mode, sendEmail,
       id: inquiryId, allocations: keeperAllocations, recipients: recipient.emails,
       childName: body.childName, birthDate: body.birthDate,
-      firstName, lastName, email, phone, message, sponsors: await loadYouthSponsors(),
+      firstName, lastName, email, phone, message, sponsors, promotions, giftVoucher, now: requestedAt,
     });
     const ok = notificationStatus === 'versendet';
     return json({
       ok, saved: true, mailMode: emailConfig.mode, notificationStatus, confirmationStatus, inquiryId, keeperAllocations,
+      ...(voucherStatus ? { voucherStatus } : {}),
       message: !ok || confirmationStatus === 'fehler'
         ? 'Die Anmeldung ist gespeichert. Beim E-Mail-Versand gab es ein Problem. Bitte sendet die Anmeldung nicht erneut ab.'
         : 'Vielen Dank! Eure Anmeldung zu den Nordstern Torwarttagen ist eingegangen.',
@@ -310,6 +327,7 @@ Deno.serve(async (request) => {
             <tr><td><strong>Mannschaft</strong></td><td>${escapeHtml(opponentTeam)}</td></tr>`
     : '';
 
+  const youthReceipt = !teamRegistration && shouldSendYouthReceipt({ topic, email, recipients: recipient.emails });
   let notificationStatus = 'versendet';
   if (teamRegistration) {
     notificationStatus = await deliverTournamentNotification({
@@ -342,7 +360,7 @@ Deno.serve(async (request) => {
             <h3>Nachricht</h3>
             <p>${safeMessage}</p>
           </div>`,
-      });
+      }, youthReceipt ? { idempotencyKey: `contact-notification/${emailConfig.mode}/${inquiryId}` } : undefined);
 
       const { error: updateError } = await supabase
         .from('contact_anfragen')
@@ -377,17 +395,21 @@ Deno.serve(async (request) => {
     const event = registrationEvent ?? GIRLS_CUP_EVENT;
     const eventPath = topic === GIRLS_CUP_EVENT.topic ? 'bodensee-indoor-girls-cup'
       : topic === URMEL_EVENT.topic ? 'urmel-bambini-spieltag' : 'weihnachts-bambini-spieltag';
+    const eventUrl = `https://bsvnordstern.de/erlebnis/${eventPath}/`;
+    const [sponsors, promotions] = await Promise.all([
+      loadYouthSponsors(), loadYouthPromotions({ currentEventUrl: eventUrl }),
+    ]);
     const confirmation = buildEventConfirmation({
       event: {
         ...event,
-        url: `https://bsvnordstern.de/erlebnis/${eventPath}/`,
+        url: eventUrl,
         ...(girlsRegistration ? { nextSteps: 'Die genauen Startzeiten und den Spielplan schicken wir euch rechtzeitig vor dem Turnier zu.' } : {}),
       },
       firstName, lastName, email, phone, reference: inquiryId,
       details: teamRegistration.confirmationDetails, notes: teamRegistration.confirmationNotes,
       outcome: teamRegistration.outcome,
       replyTo: recipient.emails[0],
-      sponsors: await loadYouthSponsors(),
+      sponsors, promotions,
       payment: teamRegistration.paymentAmount ? tournamentPayment({
         event, clubName, reference: inquiryId,
         amount: teamRegistration.paymentAmount,
@@ -396,6 +418,13 @@ Deno.serve(async (request) => {
     confirmationStatus = await deliverEventConfirmation({
       db: supabase, table: 'contact_anfragen', id: inquiryId,
       message: confirmation, mode: emailConfig.mode, sendEmail,
+    });
+  } else if (youthReceipt) {
+    const [sponsors, promotions] = await Promise.all([loadYouthSponsors(), loadYouthPromotions()]);
+    confirmationStatus = await deliverEventConfirmation({
+      db: supabase, table: 'contact_anfragen', id: inquiryId,
+      message: buildYouthReceipt({ topic, email, sponsors, promotions }),
+      mode: emailConfig.mode, sendEmail,
     });
   }
 
@@ -407,7 +436,9 @@ Deno.serve(async (request) => {
       confirmationStatus,
       message: teamRegistration
         ? 'Eure Anmeldung wurde gespeichert, aber die E-Mail an die Organisation konnte nicht versendet werden. Bitte meldet euch über den Kontakt zur Organisation. Sendet die Anmeldung nicht erneut ab.'
-        : 'Deine Anfrage wurde gespeichert, die E-Mail konnte aber noch nicht versendet werden. Bitte versuche es später erneut.',
+        : confirmationStatus
+          ? 'Deine Anfrage wurde gespeichert. Die Weiterleitung an das zuständige Team ist fehlgeschlagen. Bitte sende die Anfrage nicht erneut ab.'
+          : 'Deine Anfrage wurde gespeichert, die E-Mail konnte aber noch nicht versendet werden. Bitte versuche es später erneut.',
     }, 503, origin);
   }
 
@@ -415,7 +446,9 @@ Deno.serve(async (request) => {
   return json({
     ok: true, saved: true, mailMode: emailConfig.mode, notificationStatus, confirmationStatus, inquiryId,
     message: confirmationStatus === 'fehler'
-      ? `${successMessage} Die Bestätigungsmail konnte leider nicht versendet werden. Eure Anmeldung ist gespeichert; bitte sendet sie nicht erneut ab. Bei Rückfragen erreicht ihr Jérôme Ernsberger über unsere Kontaktseite.`
+      ? teamRegistration
+        ? `${successMessage} Die Bestätigungsmail konnte leider nicht versendet werden. Eure Anmeldung ist gespeichert; bitte sendet sie nicht erneut ab. Bei Rückfragen erreicht ihr Jérôme Ernsberger über unsere Kontaktseite.`
+        : 'Deine Anfrage ist eingegangen. Wir konnten dir leider keine Bestätigungsmail schicken. Bitte sende die Anfrage nicht erneut ab.'
       : successMessage,
   }, 201, origin);
 });

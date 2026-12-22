@@ -1,3 +1,4 @@
+import { YOUTH_PROMOTION_CSS } from './youth-promotions.mjs';
 import { brandClubEmail } from './club-email-brand.mjs';
 import {BSV_EMAIL_SPONSOR_SLOT,standardizeClubEmail,hasSpecificEmailSponsors,buildClubSponsorFooter} from './club-email.mjs';
 const CLUB_SITE='https://bsvnordstern.de',HOUR=3600000;
@@ -52,6 +53,9 @@ export function createClubEmailPreparer({loadSponsors=loadClubEmailSponsors,free
     }
     const work=(async()=>{
       const mail=standardizeClubEmail(envelope);
+      if (mail.html.includes('data-bsv-youth-promotions="1"') && !mail.html.includes('data-bsv-youth-styles')) {
+        mail.html = mail.html.replace('</head>', '<style data-bsv-youth-styles="1">' + YOUTH_PROMOTION_CSS + '</style></head>');
+      }
       if(!mail.html.includes(BSV_EMAIL_SPONSOR_SLOT))return mail;
       if(hasSpecificEmailSponsors(mail.html))return {...mail,html:mail.html.replace(BSV_EMAIL_SPONSOR_SLOT,'')};
       let sponsors=[];

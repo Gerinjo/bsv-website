@@ -1,4 +1,5 @@
-import { getOtherTournaments, getTournamentImage } from './tournament-announcements.mjs';
+import { buildYouthPromotions } from './youth-promotions.mjs';
+import { getTournamentImage } from './tournament-announcements.mjs';
 import { buildYouthSponsorFooter } from './youth-sponsors.mjs';
 
 export const EVENT_CONTACT_URL = 'https://bsvnordstern.de/kontakt/?thema=person-jerome-ernsberger';
@@ -10,7 +11,7 @@ const lines = (value) => escapeHtml(value).replaceAll('\n', '<br>');
 const cleanSubject = (value) => String(value).replace(/[\r\n]/g, ' ');
 
 // Event facts and details come from the server's validated registration, never client-supplied fees or URLs.
-export function buildEventConfirmation({ event, firstName, lastName, email, phone, details, notes = '', reference, replyTo, now = new Date(), sponsors = [], payment = null, outcome = null }) {
+export function buildEventConfirmation({ event, firstName, lastName, email, phone, details, notes = '', reference, replyTo, promotions = buildYouthPromotions(), sponsors = [], payment = null, outcome = null }) {
   const sponsorFooter = buildYouthSponsorFooter(sponsors);
   const intro = outcome?.intro ?? 'vielen Dank für eure Anmeldung! Eure Teilnahme ist hiermit bestätigt. Wir freuen uns darauf, euch beim BSV Nordstern zu begrüßen. Hier findet ihr alle Angaben auf einen Blick.';
   const heading = outcome?.heading ?? 'Schön, dass ihr dabei seid!';
@@ -38,27 +39,11 @@ ${eventImage ? `<td class="registration-art" width="220" valign="top" style="wid
 <p style="margin:0 0 18px;line-height:1.7;color:#3f5146;">Ihr könnt die Startgebühr entweder <strong>bar vor Ort bei der Turnierleitung</strong> bezahlen oder direkt an unsere <strong>Jugendkasse überweisen</strong>.</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ffffff;border-left:4px solid #f4d638;"><tr><td style="padding:12px 18px;line-height:1.7;overflow-wrap:anywhere;">${paymentRows.map(([label, value]) => `<p style="margin:6px 0;"><strong style="color:#164f32;">${escapeHtml(label)}</strong><br>${escapeHtml(value)}</p>`).join('')}</td></tr></table></td></tr>` : '';
   const paymentText = payment ? `\n\nEure Startgebühr\nIhr könnt die Startgebühr entweder bar vor Ort bei der Turnierleitung bezahlen oder direkt an unsere Jugendkasse überweisen.\n${paymentRows.map(([label, value]) => `${label}: ${value}`).join('\n')}` : '';
-  const otherTournaments = getOtherTournaments(event.url, now);
-  const tournamentHtml = otherTournaments.length ? `<tr><td style="padding:28px 24px;background:#f3f6f3;">
-<p style="margin:0 0 8px;color:#164f32;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;">Noch mehr Fußball beim BSV</p>
-<h2 style="margin:0 0 12px;color:#164f32;font-size:23px;">Unsere weiteren Turniere</h2>
-<p style="margin:0 0 20px;line-height:1.7;color:#3f5146;">Vielleicht ist auch für eure anderen Mannschaften etwas dabei. Gebt die Termine gerne in eurem Verein weiter!</p>
-${otherTournaments.map(tournament => `<table class="tournament-card" role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 14px;background:#ffffff;border-left:4px solid #f4d638;table-layout:fixed;"><tr><td class="tournament-copy" valign="top" style="padding:14px;line-height:1.5;vertical-align:top;overflow-wrap:anywhere;">
-<p style="margin:0 0 6px;color:#164f32;font-size:13px;font-weight:700;">${escapeHtml(tournament.date)}</p>
-<h3 style="margin:0 0 8px;color:#17251b;font-size:18px;line-height:1.35;">${escapeHtml(tournament.title)}</h3>
-<p style="margin:0 0 6px;color:#3f5146;font-size:14px;">${escapeHtml(tournament.audience)}<br>${escapeHtml(tournament.venue)}</p>
-<p style="margin:0 0 10px;color:#52665a;font-size:13px;">${escapeHtml(tournament.note)}</p>
-<a href="${escapeHtml(tournament.url)}" style="color:#164f32;font-size:14px;font-weight:700;">Infos &amp; Anmeldung →</a></td>
-${tournament.image ? `<td class="tournament-image-cell" width="146" valign="top" style="width:146px;padding:14px 14px 14px 0;vertical-align:top;"><img class="tournament-image" src="${escapeHtml(tournament.image.src)}" width="132" height="${Math.round(132 * tournament.image.height / tournament.image.width)}" alt="${escapeHtml(tournament.image.alt)}" style="display:block;width:132px;max-width:100%;height:auto;border:0;">
-<p style="margin:6px 0 0;color:#687b6e;font-size:10px;line-height:1.4;">${escapeHtml(tournament.image.caption)}</p></td>` : ''}
-</tr></table>`).join('')}
-</td></tr>` : '';
-  const tournamentText = otherTournaments.length ? `\n\nUnsere weiteren BSV-Turniere\nGebt die Termine gerne in eurem Verein weiter!\n\n${otherTournaments.map(tournament => `${tournament.title}\n${tournament.date}\n${tournament.audience}\n${tournament.venue}\n${tournament.note}\nInfos & Anmeldung: ${tournament.url}`).join('\n\n')}` : '';
   return {
     to: email,
     ...(replyTo ? { reply_to: replyTo } : {}),
     subject: `${cleanSubject(outcome?.subjectPrefix ?? 'Eure Anmeldung ist bestätigt')} – ${cleanSubject(event.title)}`,
-    html: `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anmeldebestätigung</title><style>@media only screen and (max-width:600px){.registration-details,.registration-art{display:block!important;width:100%!important;box-sizing:border-box!important}.registration-art{padding:16px 0 0!important}.registration-art img{margin:0 auto!important}.registration-art p{text-align:center!important}}@media only screen and (max-width:480px){.event-header-gutter{padding:26px 20px 32px!important}.event-header-title{font-size:27px!important}.event-header-logo{width:82px!important;height:auto!important}.event-header-logo-cell{width:96px!important;padding-left:12px!important}.tournament-copy{padding:12px!important}.tournament-image-cell{width:96px!important;padding:12px 8px 12px 0!important}.tournament-image{width:88px!important}}</style></head>
+    html: `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anmeldebestätigung</title><style>@media only screen and (max-width:600px){.registration-details,.registration-art{display:block!important;width:100%!important;box-sizing:border-box!important}.registration-art{padding:16px 0 0!important}.registration-art img{margin:0 auto!important}.registration-art p{text-align:center!important}}@media only screen and (max-width:480px){.event-header-gutter{padding:26px 20px 32px!important}.event-header-title{font-size:27px!important}.event-header-logo{width:82px!important;height:auto!important}.event-header-logo-cell{width:96px!important;padding-left:12px!important}}</style></head>
 <body style="margin:0;padding:0;background:#eef2ee;font-family:Arial,Helvetica,sans-serif;color:#17251b;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2ee;"><tr><td align="center" style="padding:24px 12px;">
 <!--[if mso]><table role="presentation" width="680" align="center" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
@@ -85,11 +70,11 @@ ${paymentHtml}
 <tr><td style="padding:28px 24px;"><h2 style="margin:0 0 12px;color:#164f32;font-size:21px;">Euer Ansprechpartner</h2>
 <p style="margin:0 0 12px;line-height:1.7;color:#3f5146;"><a href="${EVENT_CONTACT_URL}" style="color:#164f32;font-weight:700;">Jérôme Ernsberger</a><br>Jugendleiter · BSV Nordstern Radolfzell<br>Fragen zur Anmeldung, zum Ablauf oder zur Anreise? Meldet euch gerne über unsere Homepage${replyTo ? ' oder antwortet direkt auf diese E-Mail' : ''}.</p>
 ${button('Jérôme kontaktieren', EVENT_CONTACT_URL)}${button('Veranstaltung ansehen', event.url)}${button('Anfahrt zum Spielort', mapUrl)}</td></tr>
-${tournamentHtml}
 ${sponsorFooter.html}
+${promotions.html}
 <tr><td style="padding:24px;background:#092f20;color:#d3dfd7;font-size:13px;line-height:1.7;"><strong style="color:#f4d638;">Gemeinsam auf und neben dem Platz.</strong><br>BSV Nordstern e.V. Radolfzell<br>Vereinsanschrift: ${CLUB_ADDRESS}<br><a href="https://bsvnordstern.de/" style="color:#ffffff;">bsvnordstern.de</a> · <a href="https://bsvnordstern.de/datenschutz/" style="color:#ffffff;">Datenschutz</a></td></tr>
 </table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`,
-    text: `Hallo ${firstName},\n\n${intro}\n\n${rows.map(([label, value]) => `${label}: ${value}`).join('\n')}\n\n${heading}\n${nextSteps}${paymentText}\n\nJérôme Ernsberger – Jugendleiter\n${EVENT_CONTACT_URL}${replyTo ? '\nIhr könnt auch direkt auf diese E-Mail antworten.' : ''}\n\nVeranstaltung: ${event.url}\nAnfahrt: ${mapUrl}${tournamentText}${sponsorFooter.text}\n\nBSV Nordstern e.V. Radolfzell\nVereinsanschrift: ${CLUB_ADDRESS}\nhttps://bsvnordstern.de/\nDatenschutz: https://bsvnordstern.de/datenschutz/`,
+    text: `Hallo ${firstName},\n\n${intro}\n\n${rows.map(([label, value]) => `${label}: ${value}`).join('\n')}\n\n${heading}\n${nextSteps}${paymentText}\n\nJérôme Ernsberger – Jugendleiter\n${EVENT_CONTACT_URL}${replyTo ? '\nIhr könnt auch direkt auf diese E-Mail antworten.' : ''}\n\nVeranstaltung: ${event.url}\nAnfahrt: ${mapUrl}${sponsorFooter.text}${promotions.text}\n\nBSV Nordstern e.V. Radolfzell\nVereinsanschrift: ${CLUB_ADDRESS}\nhttps://bsvnordstern.de/\nDatenschutz: https://bsvnordstern.de/datenschutz/`,
   };
 }
 

@@ -1,3 +1,4 @@
+import { buildYouthPromotions } from '../supabase/functions/_shared/youth-promotions.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -27,6 +28,7 @@ function harness({ insertError, mailFails = false, internalFails = false } = {})
     buildEventConfirmation, CLUB_ADDRESS, deliverEventConfirmation, getEmailRuntimeConfig: () => ({ mode: 'test' }),
     TOURNAMENT_NOTIFICATION_RECIPIENT, buildTournamentNotification, deliverTournamentNotification,
     loadYouthSponsors: async () => eventSponsors,
+    loadYouthPromotions: async options => buildYouthPromotions(options),
     sendEmail: async (mail, options) => { mails.push({ mail, options }); if (mailFails || (internalFails && Array.isArray(mail.to))) throw new Error('simulated provider rejection'); return { id: 'provider-id', mode: 'test' }; },
   });
   return { handle, mails, operations };
@@ -54,6 +56,8 @@ test('GST confirms validated school/team details, known address and pending date
       assert.ok(mail.text.includes(`${sponsor.name}: ${sponsor.website}`));
     }
     assert.match(mail.text, /Grundschule: Testschule/);
+    assert.match(mail.text, /UNSERE JUGENDSPONSOREN.*Nordstern Post.*Förderverein/s);
+    assert.doesNotMatch(notification.html, /data-bsv-youth-promotions/);
     assert.match(mail.text, /Mannschaft: Die Sterne/);
     assert.match(mail.text, /Termin: Wird noch bekannt gegeben/);
     assert.ok(mail.text.includes(CLUB_ADDRESS));

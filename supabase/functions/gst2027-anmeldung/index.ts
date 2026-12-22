@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getEmailRuntimeConfig, sendEmail } from '../_shared/email-service.ts';
 import { buildEventConfirmation, CLUB_ADDRESS, deliverEventConfirmation } from '../_shared/event-confirmation.mjs';
 import { loadYouthSponsors } from '../_shared/youth-sponsors.mjs';
+import { loadYouthPromotions } from '../_shared/youth-promotions.mjs';
 import { TOURNAMENT_NOTIFICATION_RECIPIENT, buildTournamentNotification, deliverTournamentNotification } from '../_shared/tournament-notification.mjs';
 
 const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
@@ -141,12 +142,15 @@ Deno.serve(async (request) => {
       sponsors: await loadYouthSponsors(),
     }),
   });
+  const [sponsors, promotions] = await Promise.all([
+    loadYouthSponsors(), loadYouthPromotions({ currentEventUrl: event.url }),
+  ]);
   const message = buildEventConfirmation({
     event,
     firstName: vorname, lastName: nachname, email, phone: telefon, reference: registration.id,
     details,
     notes: weitereInformationen,
-    sponsors: await loadYouthSponsors(),
+    sponsors, promotions,
     replyTo: TOURNAMENT_NOTIFICATION_RECIPIENT,
   });
   const confirmationStatus = await deliverEventConfirmation({

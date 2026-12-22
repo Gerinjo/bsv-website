@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { goalkeeperCamp, jakoCamp } from '../src/data/camps.ts';
 import { keeperSchedules } from '../src/data/torwarttageSchedule.ts';
-import { campNotice, campOptions, campRates, campReceipt, makeCampRequest, savedCampReceipt, waitingLabel } from '../src/utils/torwarttage.ts';
+import { campNotice, campOptions, campRates, campReceipt, campSelection, makeCampRequest, savedCampReceipt, waitingLabel } from '../src/utils/torwarttage.ts';
 import { upcomingYouthEvents } from '../src/utils/upcoming-youth-events.ts';
 
 const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
@@ -155,7 +155,14 @@ test('the Torwarttage list each sold-out day and display the final allocation af
   assert.doesNotMatch(campReceipt({ top: 'waiting' }), /reserviert|BASIC/);
 });
 
-test('the camp receipt distinguishes email confirmation from payment instructions and lists both allocations', () => {
+test('the registration page explains which days are payable without publishing bank details', () => {
+  const page = source('pages/erlebnis/torwartcamp.astro');
+  assert.match(page, /Für reservierte Tage enthält die Bestätigung.*Teilnahmebeitrag.*Jugendkontos/);
+  assert.match(page, /Für Wartelistenplätze ist keine Zahlung nötig/);
+  assert.doesNotMatch(page, /gesonderte.*Zahlung|IBAN|DE(?:\s*\d){20}/i);
+});
+
+test('the camp receipt points to payment details in the confirmation only for reserved days', () => {
   const result = {
     saved: true, ok: true, mailMode: 'live', keeperAllocations: { basic: 'reserved', top: 'waiting' },
     notificationStatus: 'versendet', confirmationStatus: 'versendet',
@@ -166,28 +173,103 @@ test('the camp receipt distinguishes email confirmation from payment instruction
   assert.match(receipt.message, /TOP .*Warteliste/);
   assert.match(receipt.message, /Anmeldebestätigung per E-Mail geschickt/);
   assert.match(receipt.message, /wenn ein Platz frei wird/);
-  assert.match(receipt.message, /gesonderten Zahlungshinweise/);
+  assert.match(receipt.message, /Beitrag für die reservierten Tage.*Jugendkontos.*Bestätigungsmail/);
+  assert.match(receipt.message, /Für Wartelistenplätze ist keine Zahlung nötig/);
+  assert.doesNotMatch(receipt.message, /gesonderte.*Zahlung|IBAN|DE(?:\s*\d){20}/i);
+  for (const keeperAllocations of [{ top: 'reserved' }, { basic: 'reserved', top: 'reserved' }]) {
+    const reserved = savedCampReceipt({ ...result, keeperAllocations }, true);
+    assert.match(reserved.message, /Beitrag.*Jugendkontos.*Bestätigungsmail/);
+    assert.doesNotMatch(reserved.message, /Warteliste|frei wird/);
+  }
+  for (const keeperAllocations of [{ basic: 'waiting' }, { basic: 'waiting', top: 'waiting' }]) {
+    const waiting = savedCampReceipt({ ...result, keeperAllocations }, true);
+    assert.match(waiting.message, /keine Zahlung nötig.*wenn ein Platz frei wird/);
+    assert.doesNotMatch(waiting.message, /Beitrag|Jugendkonto|Bankverbindung|überweisen/i);
+  }
   const old = savedCampReceipt({ ok: true, keeperAllocations: { basic: 'reserved' } }, true);
-  assert.doesNotMatch(old.message, /E-Mail|Warteliste|frei wird/);
+  assert.doesNotMatch(old.message, /E-Mail|Warteliste|frei wird|Beitrag|Jugendkonto|Bestätigungsmail/);
   const simulated = savedCampReceipt({ ...result, mailMode: 'test' }, true);
   assert.match(simulated.message, /Testanmeldung/);
-  assert.doesNotMatch(simulated.message, /reserviert|per E-Mail geschickt/);
+  assert.doesNotMatch(simulated.message, /reserviert|per E-Mail geschickt|Beitrag|Jugendkonto|Bestätigungsmail/);
 });
 
 test('saved camp registrations remain final when one or both notifications fail', () => {
   for (const [clubFailed, confirmationFailed] of [[false, true], [true, false], [true, true]]) {
     const receipt = savedCampReceipt({
-      saved: true, ok: !clubFailed, mailMode: 'live', keeperAllocations: { top: 'waiting' },
+      saved: true, ok: !clubFailed, mailMode: 'live', keeperAllocations: { basic: 'reserved', top: 'waiting' },
       notificationStatus: clubFailed ? 'fehler' : 'versendet',
       confirmationStatus: confirmationFailed ? 'fehler' : 'versendet',
     }, !clubFailed);
     assert.equal(receipt.needsContact, true);
     assert.match(receipt.message, /TOP .*Warteliste/);
     assert.match(receipt.message, /gespeichert.*nicht erneut/);
+    assert.doesNotMatch(receipt.message, /Beitrag|Jugendkonto|Bankverbindung|zahl|überweis/i);
     assert.equal(receipt.message.includes('Organisationsteam'), clubFailed);
     assert.equal(receipt.message.includes('nicht per E-Mail schicken'), confirmationFailed);
     assert.equal(receipt.message.includes('per E-Mail geschickt'), !confirmationFailed);
   }
   assert.equal(savedCampReceipt({ saved: true, ok: false }, false).needsContact, true);
   assert.equal(savedCampReceipt({ saved: false, ok: false }, false), null);
+});
+
+test('the optional gift checkbox adds just a boolean and keeps the existing registration message unchanged', () => {
+  const page = source('components/TorwarttageForm.astro');
+  const checkbox = page.match(/<input [^>]*name="giftVoucher"[^>]*>/)?.[0];
+  assert.match(checkbox, /type="checkbox"/);
+  assert.doesNotMatch(checkbox, /\brequired\b|\bchecked\b/);
+  assert.match(page, /PDF-Link.*Bestätigungsmail.*„Für“ und „Von“/);
+  assert.match(page, /voucher.disabled = preview.waiting/);
+  assert.match(page, /if \(preview.waiting\) voucher.checked = false/);
+  const now = Date.parse('2026-12-22T13:00:00Z');
+  for (const { key } of campOptions) {
+    const data = form(key);
+    const original = makeCampRequest(data, now);
+    assert.ok(!Object.hasOwn(original, 'giftVoucher'));
+    data.set('giftVoucher', 'on');
+    assert.deepEqual(makeCampRequest(data, now), { ...original, giftVoucher: true });
+    data.set('giftVoucher', 'false');
+    assert.deepEqual(makeCampRequest(data, now), original);
+  }
+});
+
+test('gift availability distinguishes all waiting, mixed days and an unknown availability', () => {
+  for (const { key } of campOptions) {
+    assert.equal(campSelection(null, key).waiting, false);
+    assert.equal(campSelection({ basic: true, top: true }, key).waiting, false);
+    const full = campSelection({ basic: false, top: false }, key);
+    assert.equal(full.waiting, true);
+    assert.match(full.voucherHint, /Wartelistenplätze.*keinen Gutschein/);
+    assert.match(full.submitLabel, /Warteliste/);
+  }
+  for (const free of ['basic', 'top']) {
+    const full = free === 'basic' ? 'top' : 'basic';
+    const places = { [free]: true, [full]: false };
+    assert.equal(campSelection(places, free).waiting, false);
+    assert.equal(campSelection(places, full).waiting, true);
+    const mixed = campSelection(places, 'both');
+    assert.equal(mixed.waiting, false);
+    assert.ok(mixed.voucherHint.includes('nur für ' + free.toUpperCase()));
+    assert.match(mixed.voucherHint, /beim Absenden/);
+    assert.ok(mixed.description.includes(full.toUpperCase() + ' auf die Warteliste'));
+  }
+});
+
+test('only a sent confirmation reports the final voucher status and the page never displays a PDF URL', () => {
+  const result = {
+    ok: true, saved: true, notificationStatus: 'versendet', confirmationStatus: 'versendet',
+    keeperAllocations: { basic: 'reserved', top: 'waiting' }, voucherStatus: 'included',
+    voucherUrl: 'https://example.invalid/gift.pdf',
+  };
+  const sent = savedCampReceipt(result, true);
+  assert.match(sent.message, /PDF-Link zum Geschenkgutschein.*reservierten Camptage.*Bestätigungsmail/);
+  assert.doesNotMatch(sent.message, /https?:|gift\.pdf/);
+  const waiting = savedCampReceipt({ ...result, voucherStatus: 'waiting', keeperAllocations: { basic: 'waiting' } }, true);
+  assert.match(waiting.message, /Wartelistenplätze.*keinen Geschenkgutschein/);
+  assert.doesNotMatch(waiting.message, /PDF-Link/);
+  for (const changes of [
+    { voucherStatus: undefined }, { confirmationStatus: undefined }, { confirmationStatus: 'fehler' },
+    { confirmationStatus: 'fehler', voucherStatus: 'waiting' }, { mailMode: 'test' },
+  ]) {
+    assert.doesNotMatch(savedCampReceipt({ ...result, ...changes }, true).message, /Gutschein|PDF-Link|https?:/i);
+  }
 });

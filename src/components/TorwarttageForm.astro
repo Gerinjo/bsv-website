@@ -35,6 +35,20 @@ const early = rates === earlyRates;
       </label>
     ))}
     <p class="note" aria-live="polite" data-rate-change></p>
+    <label class="voucher">
+      <input type="checkbox" name="giftVoucher" aria-labelledby="voucher-title" aria-describedby="voucher-info voucher-hint" />
+      <span>
+        <span class="voucher-title" id="voucher-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="8" width="20" height="4" rx="1" />
+            <path d="M4 12v9h16v-9M12 8v13M12 8H8a3 3 0 1 1 0-6c2.5 0 4 6 4 6Zm0 0h4a3 3 0 1 0 0-6c-2.5 0-4 6-4 6Z" />
+          </svg>
+          <strong>Geschenkgutschein erhalten (optional)</strong>
+        </span>
+        <span id="voucher-info">Für reservierte Camptage bekommt ihr den PDF-Link mit der Bestätigungsmail. „Für“ und „Von“ tragt ihr selbst ein.</span>
+        <span id="voucher-hint" aria-live="polite"></span>
+      </span>
+    </label>
   </fieldset>
   <fieldset>
     <legend>Kontakt der Eltern</legend>
@@ -79,7 +93,7 @@ const early = rates === earlyRates;
 
 <script>
   import { formatGermanDate, parseGermanDate } from '../../supabase/functions/_shared/form-dates.mjs';
-  import { campNotice, campOptions, campRates, earlyRates, makeCampRequest, refreshCampPlaces, savedCampReceipt, waitingLabel, watchCampRates, type CampPlaces } from '../utils/torwarttage';
+  import { campNotice, campOptions, campRates, campSelection, earlyRates, makeCampRequest, refreshCampPlaces, savedCampReceipt, waitingLabel, watchCampRates, type CampPlaces } from '../utils/torwarttage';
   const form = document.querySelector<HTMLFormElement>('[data-keeper-form]');
   if (form) {
     const endpoint = form.dataset.endpoint!;
@@ -98,19 +112,18 @@ const early = rates === earlyRates;
     const availability = form.querySelector<HTMLElement>('[data-availability]')!;
     const buttonLabel = form.querySelector<HTMLElement>('[data-submit-label]')!;
     const selection = form.querySelector<HTMLElement>('[data-selection]')!;
+    const voucher = form.querySelector<HTMLInputElement>('[name="giftVoucher"]')!;
+    const voucherHint = form.querySelector<HTMLElement>('#voucher-hint')!;
     const signup = document.querySelector<HTMLAnchorElement>('.camp-page .sign-up');
     let places: CampPlaces | null = null;
     const updateSelection = () => {
       const choice = form.querySelector<HTMLInputElement>('[name=days]:checked')?.value;
-      const current = places;
-      const mixed = current && choice === 'both' && current.basic !== current.top;
-      const waiting = current && (choice === 'basic' || choice === 'top'
-        ? !current[choice] : !current.basic && !current.top);
-      selection.textContent = mixed
-        ? `Ihr meldet euer Kind für ${current.basic ? 'BASIC' : 'TOP'} an und setzt es für ${current.basic ? 'TOP' : 'BASIC'} auf die Warteliste.`
-        : waiting ? 'Ihr erhaltet eine Nachricht, wenn ein Platz frei wird.' : '';
-      buttonLabel.textContent = mixed ? 'Anmeldung und Wartelisteneintrag senden'
-        : waiting ? 'Auf die Warteliste setzen' : 'Anmeldung an den BSV senden';
+      const preview = campSelection(places, choice);
+      selection.textContent = preview.description;
+      buttonLabel.textContent = preview.submitLabel;
+      voucher.disabled = preview.waiting;
+      if (preview.waiting) voucher.checked = false;
+      if (voucherHint.textContent !== preview.voucherHint) voucherHint.textContent = preview.voucherHint;
     };
     const checkPlaces = async () => {
       places = await refreshCampPlaces();
@@ -244,6 +257,18 @@ const early = rates === earlyRates;
   .early-banner strong { font-weight: 850; }
   .early-banner time { white-space: nowrap; font-weight: 650; }
   .choice { padding: 13px 15px; margin-bottom: 6px; align-items: center; border: 1px solid #cfdbd3; }
+  .voucher {
+    display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 14px;
+    background: #f1f8f2; border: 1px solid #b6d2be; border-left: 4px solid #227043;
+    font-weight: 500; cursor: pointer;
+  }
+  .voucher input[type=checkbox] { margin-top: 2px; }
+  .voucher-title { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: .96rem; color: #164f32; }
+  .voucher-title svg { flex: none; }
+  .voucher-title strong { font-weight: 850; }
+  #voucher-hint:not(:empty) { display: block; margin-top: 6px; font-weight: 750; }
+  .voucher:has(:checked) { background: #e3f3e7; border-color: #227043; }
+  .voucher:has(:disabled) { cursor: default; background: #f5f6f5; border-color: #c6d1c9; }
   .note:not(:empty) { font-size: .86rem; padding-top: 6px; }
   .choice:has(:checked) { border-color: #164f32; background: #edf6ed; box-shadow: inset 3px 0 #164f32; }
   .choice small:not([hidden]) { display: block; font-size: .82rem; font-weight: 500; }

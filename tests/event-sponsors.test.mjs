@@ -61,7 +61,7 @@ test('feed failures use the recent approved pool; missing data leaves a valid th
   assert.match(empty.text, /https:\/\/bsvnordstern.de\/werbepartner/);
 });
 
-test('the event mail places the four linked logos below the tournaments and uses the same partners in text', () => {
+test('the event mail places the four linked logos directly before the youth promotions and uses the same partners in text', () => {
   const sponsors = [{ ...eventSponsors[0], name: 'Sponsor <script> & Co.' }, ...eventSponsors.slice(1)];
   const mail = buildEventConfirmation({
     event: { ...GIRLS_CUP_EVENT, url: 'https://bsvnordstern.de/erlebnis/bodensee-indoor-girls-cup/' },
@@ -75,7 +75,8 @@ test('the event mail places the four linked logos below the tournaments and uses
     assert.equal(footer.find(`a[href="${sponsor.website}"] img`).attr('src'), sponsor.logo);
     assert.ok(mail.text.includes(`${sponsor.name}: ${sponsor.website}`));
   }
-  assert.ok(mail.html.indexOf('Unsere Jugendsponsoren') > mail.html.indexOf('Unsere weiteren Turniere'));
+  assert.ok(footer.closest('tr').next().is('[data-bsv-youth-promotions]'));
+  assert.ok(mail.text.indexOf('Nordstern Post') > mail.text.indexOf(sponsors[3].website));
   assert.equal(footer.find('script').length, 0);
   assert.doesNotMatch(mail.html, /<script>/);
   assert.match(mail.html, /&lt;script&gt;/);

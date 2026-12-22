@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after } from 'node:test';
+import { withMembershipPromotions } from '../supabase/functions/membership-email/youth-promotions.mjs';
+import { createClubEmailPreparer } from '../supabase/functions/_shared/club-email-delivery.mjs';
 
 const root = new URL('../', import.meta.url).pathname;
 const output = process.env.BSV_PDF_PREVIEW_DIR || mkdtempSync(join(tmpdir(), 'bsv-pdf-'));
@@ -175,7 +177,14 @@ test('real PHP submission sends the same complete PDF to both recipients and kee
       recursive: true, filter: source => !/\.(?:mtx\.php|cw\.dat|cw127\.php)$/.test(source),
     });
   }
-  writeFileSync(join(api, 'membership-sponsors-cache.json'), JSON.stringify({ version: 1, sponsors: [] }));
+  const publicSponsors = join(root, 'dist/mitgliedschaft-sponsoren.json');
+  writeFileSync(join(api, 'membership-sponsors-cache.json'), process.env.BSV_PDF_PREVIEW_DIR && existsSync(publicSponsors)
+    ? readFileSync(publicSponsors) : JSON.stringify({ version: 1, sponsors: [] }));
+  const withOffers = message => withMembershipPromotions(message, { html: message.html, text: message.text }, async options => {
+    assert.equal(options.supporterRequested, message.supporterRequested);
+    assert.equal(options.newsletterRequested, message.emailNewsletterAccepted);
+    return { html: '<tr><td>Jugendtermine</td></tr>', text: 'Jugendtermine' };
+  });
   const messages = [];
   const alerts = [];
   let failMessageType = '';
@@ -261,6 +270,22 @@ test('real PHP submission sends the same complete PDF to both recipients and kee
     const internal = messages.find(message => message.messageType === 'internal');
     assert.ok(!messages.some(message => message.messageType === 'foerderverein'));
     const applicant = messages.find(message => message.messageType === 'applicant');
+    // Both the youth footballer and the under-18 archer are youth applicants.
+    assert.equal(applicant.youthApplicant, true);
+    assert.equal(applicant.supporterRequested, false);
+    assert.match(applicant.html, /data-bsv-email-sponsors="youth"/);
+    assert.ok(messages.filter(m => m !== applicant).every(m => !m.youthApplicant && !m.html.includes('bsv-youth-promotions')));
+    if (youth && process.env.BSV_PDF_PREVIEW_DIR) {
+      const { attachments, ...preview } = applicant;
+      writeFileSync(join(output, 'mitgliedschaft-jugend.json'), JSON.stringify(preview));
+    }
+    const decorated = await withOffers(applicant);
+    const prepared = await createClubEmailPreparer({ loadSponsors: async () => [] })(decorated);
+    assert.match(prepared.html, /Danke an unsere Jugendsponsoren[\s\S]*?<\/td><\/tr>\s*<tr><td>Jugendtermine<\/td><\/tr>[\s\S]*Deine Auswahl zur E-Mail-Kommunikation/);
+    assert.match(prepared.text, /UNSERE SPONSOREN[\s\S]*Jugendtermine[\s\S]*DEINE AUSWAHL/);
+    assert.doesNotMatch(prepared.html + prepared.text, /bsv-youth-promotions|Mitgliedsantrag Förderverein|Gemeinsam mehr möglich machen/);
+    assert.match(prepared.html, /Verifizierungsmail/);
+    assert.match(prepared.text, /widerrufen/);
     const document = message => message.attachments.find(file => file.filename.startsWith('BSV-Mitgliedsantrag-'));
     assert.ok(document(internal));
     assert.deepEqual(document(internal), document(applicant));
@@ -324,6 +349,14 @@ test('real PHP submission sends the same complete PDF to both recipients and kee
     assert.deepEqual(attachment, internal.attachments.find(a => a.filename === attachment.filename));
     assert.deepEqual(messages.find(m => m.messageType === 'team').attachments, []);
     assert.match(applicant.text, /35,00 EUR jährlich/);
+    assert.equal(applicant.supporterRequested, true);
+    const decorated = await withOffers(applicant);
+    for (const part of [decorated.html, decorated.text]) {
+      assert.ok(part.includes(result.foerdervereinApplicationNumber));
+      assert.match(part, /35,00 EUR jährlich/);
+      assert.match(part, failure === 'foerderverein' ? /Bitte sende keinen zweiten Antrag/ : /Der Antrag wurde an den Förderverein übermittelt/);
+      assert.doesNotMatch(part, /bsv-youth-promotions|Mitgliedsantrag Förderverein|Der Förderverein unterstützt/);
+    }
     if (failure === 'foerderverein') {
       assert.match(applicant.text, /Bitte sende keinen zweiten Antrag/);
       assert.equal(messages.filter(m => m.messageType === 'internal').length, 2);
@@ -348,6 +381,11 @@ test('real PHP submission sends the same complete PDF to both recipients and kee
     const fv = messages.find(m => m.messageType === 'foerderverein');
     const applicant = messages.find(m => m.messageType === 'applicant');
     assert.equal(applicant.to, scenario.guardian ? supporters.foerdervereinGuardianEmail : sampleApplication.email);
+    const expectedYouth = scenario.guardian || scenario.department === 'youth-football';
+    assert.equal(applicant.youthApplicant === true, expectedYouth);
+    assert.equal(applicant.html.includes('bsv-youth-promotions'), expectedYouth);
+    assert.equal((await withOffers(applicant)).html.includes('Jugendtermine'), expectedYouth);
+    if (!expectedYouth) assert.match(applicant.html, /Dein Fördervereinsantrag[\s\S]*Förderverein kennenlernen/);
     const path = join(directory, 'fv-person.pdf');
     writeFileSync(path, Buffer.from(fv.attachments[0].content, 'base64'));
     const text = spawnSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }).stdout;

@@ -41,6 +41,7 @@ runtimeTest('youth emails select four distinct youth sponsors and link each logo
     assert.ok(footer.text.includes(`Sponsor ${id}: https://example.org/${id}`));
   }
   assert.match(footer.html, /Danke an unsere Jugendsponsoren/);
+  assert.match(footer.html, /^<tr data-bsv-email-sponsors="youth"><td bgcolor="#ffffff" style="[^"]*background:#ffffff;/);
   assert.match(footer.html, /href="https:\/\/bsvnordstern.de\/werbepartner"/);
 });
 

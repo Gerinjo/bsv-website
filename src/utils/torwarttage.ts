@@ -1,14 +1,7 @@
 import { parseGermanDate } from '../../supabase/functions/_shared/form-dates.mjs';
 import { prepareKeeperParticipant } from '../../supabase/functions/contact-request/torwarttage-participant.mjs';
-
-// Midnight in Radolfzell, independent of the visitor's time zone.
-const regularFrom = Date.parse('2027-01-01T00:00:00+01:00');
-export const earlyRates = { single: 65, both: 100 } as const;
-export const regularRates = { single: 70, both: 109 } as const;
-
-export function campRates(now = Date.now()) {
-  return now < regularFrom ? earlyRates : regularRates;
-}
+import { campRates, earlyRates, regularFrom, regularRates } from '../../supabase/functions/_shared/torwarttage-rates.mjs';
+export { campRates, earlyRates, regularRates };
 
 // The site is statically built. Refresh open tabs and pages restored from browser history.
 export function watchCampRates(update: () => void) {
@@ -51,6 +44,28 @@ export function waitingLabel(places: CampPlaces, choice: CampChoice) {
   return free ? '' : 'Ausgebucht · Warteliste';
 }
 
+// Only a preview. The server allocates each day when the registration is saved.
+export function campSelection(places: CampPlaces | null, choice?: string) {
+  if (places && choice === 'both' && places.basic !== places.top) {
+    const free = places.basic ? 'BASIC' : 'TOP';
+    const full = places.basic ? 'TOP' : 'BASIC';
+    return {
+      waiting: false,
+      description: `Ihr meldet euer Kind für ${free} an und setzt es für ${full} auf die Warteliste.`,
+      submitLabel: 'Anmeldung und Wartelisteneintrag senden',
+      voucherHint: `Aktuell ist ein Gutschein nur für ${free} möglich. Wir prüfen die Plätze beim Absenden.`,
+    };
+  }
+  const waiting = !!places && (choice === 'basic' || choice === 'top'
+    ? !places[choice] : !places.basic && !places.top);
+  return {
+    waiting,
+    description: waiting ? 'Ihr erhaltet eine Nachricht, wenn ein Platz frei wird.' : '',
+    submitLabel: waiting ? 'Auf die Warteliste setzen' : 'Anmeldung an den BSV senden',
+    voucherHint: waiting ? 'Für Wartelistenplätze gibt es keinen Gutschein.' : '',
+  };
+}
+
 export function campReceipt(allocations?: CampAllocations) {
   const lines = ['Danke! Eure Anmeldung ist eingegangen.'];
   for (const day of ['basic', 'top'] as const) {
@@ -67,6 +82,7 @@ type CampResponse = {
   keeperAllocations?: CampAllocations;
   notificationStatus?: MailStatus;
   confirmationStatus?: MailStatus;
+  voucherStatus?: 'included' | 'waiting';
   mailMode?: 'live' | 'test';
 };
 
@@ -82,6 +98,11 @@ export function savedCampReceipt(result: CampResponse, httpOk: boolean) {
   const confirmationFailed = result.confirmationStatus === 'fehler';
   if (result.confirmationStatus === 'versendet') {
     lines.push('Wir haben euch die Anmeldebestätigung per E-Mail geschickt.');
+    if (result.voucherStatus === 'included') {
+      lines.push('Den PDF-Link zum Geschenkgutschein für die reservierten Camptage findet ihr in der Bestätigungsmail.');
+    } else if (result.voucherStatus === 'waiting') {
+      lines.push('Für Wartelistenplätze gibt es keinen Geschenkgutschein.');
+    }
   } else if (confirmationFailed) {
     lines.push('Wir konnten euch die Anmeldebestätigung nicht per E-Mail schicken.');
   }
@@ -90,11 +111,15 @@ export function savedCampReceipt(result: CampResponse, httpOk: boolean) {
   const needsContact = clubFailed || confirmationFailed;
   if (needsContact) {
     lines.push('Eure Anmeldung ist gespeichert. Bitte meldet euch bei uns und sendet das Formular nicht erneut ab.');
-  } else if (Object.values(result.keeperAllocations ?? {}).includes('waiting')) {
-    lines.push('Wir melden uns, wenn ein Platz frei wird.');
+  } else {
+    const allocations = Object.values(result.keeperAllocations ?? {});
+    if (allocations.includes('reserved') && result.confirmationStatus === 'versendet') {
+      lines.push('Den Beitrag für die reservierten Tage und die Bankverbindung unseres Jugendkontos findet ihr in der Bestätigungsmail.');
+    }
+    if (allocations.includes('waiting')) {
+      lines.push('Für Wartelistenplätze ist keine Zahlung nötig. Wir melden uns, wenn ein Platz frei wird.');
+    }
   }
-
-  lines.push('Bitte zahlt erst, wenn ihr die gesonderten Zahlungshinweise vom BSV erhalten habt.');
   return { message: lines.join('\n'), needsContact };
 }
 
@@ -135,6 +160,7 @@ export function makeCampRequest(data: FormData, now = Date.now()) {
   if (data.get('consent') !== 'on') throw new Error('Bitte bestätigt die Datenschutzhinweise.');
   return {
     topic: 'torwarttage-2027',
+    ...(data.get('giftVoucher') === 'on' ? { giftVoucher: true } : {}),
     childName: participant.childName, birthDate: participant.birthDate,
     firstName: field('firstName'), lastName: field('lastName'), email: field('email'), phone: field('phone'),
     website: field('website'), privacyAccepted: true,

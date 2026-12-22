@@ -1,3 +1,4 @@
+import { buildYouthPromotions } from '../supabase/functions/_shared/youth-promotions.mjs';
 // Run with a disposable local Postgres database named contact_database_test:
 // CONTACT_DATABASE_TEST_URL=postgres://postgres@127.0.0.1:PORT/contact_database_test node --test tests/contact-database.integration.test.mjs
 import assert from 'node:assert/strict';
@@ -9,6 +10,7 @@ import postgres from 'postgres';
 import { makeCampRequest } from '../src/utils/torwarttage.ts';
 import {withContactDatabase} from '../supabase/functions/contact-request/database.mjs';
 import {buildEventConfirmation,deliverEventConfirmation} from '../supabase/functions/_shared/event-confirmation.mjs';
+import {buildYouthReceipt,shouldSendYouthReceipt} from '../supabase/functions/contact-request/youth-receipt.mjs';
 import {resolveContactRecipients} from '../supabase/functions/contact-request/recipients.mjs';
 import {prepareKeeperParticipant} from '../supabase/functions/contact-request/torwarttage-participant.mjs';
 import {deliverKeeperRegistration} from '../supabase/functions/contact-request/torwarttage-registration.mjs';
@@ -43,6 +45,8 @@ test('complete HTTP submission stores contact data through the real driver and p
    insert into public.contact_empfaenger values
     ('general','one@example.invalid',array[]::text[],'Kontakt',true),
     ('goalkeeping','keeper@example.invalid',array[]::text[],'Torwarttraining',true),
+    ('team--jugend--u11-e3','training@example.invalid',array[]::text[],'Jugendtraining',true),
+    ('team--fussball--herren','adults@example.invalid',array[]::text[],'Herren',true),
     ('youth-leadership','youth@example.invalid',array[]::text[],'Jugendleitung',true)
    on conflict (schluessel) do update set weitere_emails=excluded.weitere_emails;
   `);
@@ -67,9 +71,12 @@ test('complete HTTP submission stores contact data through the real driver and p
   runInNewContext(source,{
    Request,Response,URL,crypto,console,withContactDatabase,createClient:()=>rest,postgres:()=>sql,
    BAMBINI_EVENT,URMEL_EVENT,GIRLS_CUP_EVENT,getBambiniRouting,BAMBINI_SUCCESS_MESSAGE,prepareBambiniRegistration,
-   buildEventConfirmation,deliverEventConfirmation,applyTeamAllocation,prepareKeeperParticipant,deliverKeeperRegistration,resolveContactRecipients,
+   buildEventConfirmation,deliverEventConfirmation,applyTeamAllocation,prepareKeeperParticipant,deliverKeeperRegistration,
+   buildYouthReceipt,shouldSendYouthReceipt,
+   resolveContactRecipients:options=>resolveContactRecipients({...options,trainerLookup:false}),
    TOURNAMENT_NOTIFICATION_RECIPIENT,buildTournamentNotification,deliverTournamentNotification,
    loadYouthSponsors:async()=>[],
+   loadYouthPromotions: async options => buildYouthPromotions(options),
    tournamentPayment,
    Deno:{env:{get:key=>({SUPABASE_URL:'https://example.org',SUPABASE_SERVICE_ROLE_KEY:'test-only',SUPABASE_DB_URL:databaseUrl,ALLOWED_ORIGINS:'https://bsvnordstern.de'})[key]},serve:fn=>{handle=fn}},
    getEmailRuntimeConfig:()=>({mode:'test'}),
@@ -126,6 +133,8 @@ test('complete HTTP submission stores contact data through the real driver and p
   };
   assert.deepEqual(await availability(),{ok:true,basic:true,top:true});
   for(const change of [
+   {message:campPayload('both').message+'\nGeschenkgutschein gewünscht'},
+   {message:campPayload('both').message.padEnd(4999,'x'),giftVoucher:true},
    {birthDate:'2017-02-29'},{birthDate:'2017-05-04'},{birthDate:undefined},
    {childName:'Bad\r\nBcc: bad@example.invalid'},{childName:'bad.invalid'},
   ]){
@@ -133,12 +142,16 @@ test('complete HTTP submission stores contact data through the real driver and p
   }
   assert.equal(mails.length,3);
   assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_slots`)[0].n,0);
-  const register=async(days,expected,legacy=false)=>{
+  const register=async(days,expected,{legacy=false,giftVoucher}={})=>{
    const sent=mails.length;
+   let submitted;
    const response=await submitCamp(days,body=>{
-    if(!legacy)return;
-    delete body.childName;delete body.birthDate;
-    body.message=body.message.replace('Geburtsdatum 03.05.2017','Jahrgang 2017');
+    if(legacy){
+     delete body.childName;delete body.birthDate;
+     body.message=body.message.replace('Geburtsdatum 03.05.2017','Jahrgang 2017');
+    }
+    if(giftVoucher!==undefined)body.giftVoucher=giftVoucher;
+    submitted=body.message;
    });
    const result=await response.json();
    assert.equal(response.status,201,JSON.stringify(result));
@@ -153,6 +166,24 @@ test('complete HTTP submission stores contact data through the real driver and p
    assert.deepEqual(notice?.to,['keeper@example.invalid','youth@example.invalid']);
    assert.equal(notice.reply_to,values.email);
    assert.equal(receipt?.reply_to,'keeper@example.invalid');
+   for (const part of [receipt.text,receipt.html]) {
+    const payable=Object.values(expected).includes('reserved');
+    assert.equal(part.includes('DE77 6925 0035 0004 1036 77'),payable);
+    assert.equal(part.includes('Verwendungszweck'),payable);
+    if(payable) assert.ok(part.includes(' / '+result.inquiryId.slice(0,8).toUpperCase()));
+   }
+   assert.doesNotMatch(JSON.stringify(result)+notice.html+notice.text,/DE77 6925|SOLADES1SNG/);
+   const requested=giftVoucher===true;
+   const reserved=Object.keys(expected).filter(day=>expected[day]==='reserved');
+   const pdf=requested&&reserved.length>0;
+   assert.equal(Object.hasOwn(result,'voucherStatus'),requested);
+   if(requested)assert.equal(result.voucherStatus,pdf?'included':'waiting');
+   assert.doesNotMatch(JSON.stringify(result)+notice.html+notice.text,/dokumente\/gutscheine/);
+   assert.equal(notice.text.includes('Geschenkgutschein gewünscht'),requested);
+   for(const part of [receipt.text,receipt.html]){
+    assert.equal(part.includes('/dokumente/gutscheine/'),pdf);
+    if(pdf)assert.ok(part.includes('torwarttage-2027-'+(reserved.length===2?'beide':reserved[0])+'-'));
+   }
    for(const mail of outgoing){
     assert.match(mail.subject,/Nordstern Torwarttage 2027/);
     assert.ok(mail.subject.includes(legacy?'Test Kind (Jahrgang 2017)':'Test Kind (03.05.2017)'));
@@ -169,12 +200,15 @@ test('complete HTTP submission stores contact data through the real driver and p
     }
    }
    const [stored]=await sql`select * from public.contact_anfragen where id=${result.inquiryId}`;
+   assert.equal(stored.nachricht,submitted+(requested?'\nGeschenkgutschein gewünscht':''));
    assert.equal(stored.benachrichtigung_status,'versendet');assert.equal(stored.resend_id,'club-id');
    assert.equal(stored.bestaetigung_status,'versendet');assert.equal(stored.bestaetigung_resend_id,'provider-id');
    return result.inquiryId;
   };
-  await register('both',{basic:'reserved',top:'reserved'},true);
-  for(let n=0;n<8;n++) await register('both',{basic:'reserved',top:'reserved'});
+  await register('both',{basic:'reserved',top:'reserved'},{legacy:true});
+  await register('both',{basic:'reserved',top:'reserved'},{giftVoucher:'true'});
+  await register('both',{basic:'reserved',top:'reserved'},{giftVoucher:true});
+  for(let n=0;n<6;n++) await register('both',{basic:'reserved',top:'reserved'});
   const contenders=postgres(databaseUrl,{prepare:false,max:4});
   try {
    const contact={thema:'torwarttage-2027',routing_schluessel:'torwarttage-2027',nachricht:campPayload('top').message};
@@ -186,11 +220,11 @@ test('complete HTTP submission stores contact data through the real driver and p
    assert.deepEqual(race.sort(),['reserved','waiting','waiting','waiting']);
   } finally {await contenders.end({timeout:1})}
   assert.deepEqual(await availability(),{ok:true,basic:true,top:false});
-  const mixed=await register('both',{basic:'reserved',top:'waiting'});
+  const mixed=await register('both',{basic:'reserved',top:'waiting'},{giftVoucher:true});
   assert.deepEqual(await availability(),{ok:true,basic:false,top:false});
   const firstBasic=await register('basic',{basic:'waiting'});
   await register('top',{top:'waiting'});
-  const both=await register('both',{basic:'waiting',top:'waiting'});
+  const both=await register('both',{basic:'waiting',top:'waiting'},{giftVoucher:true});
   assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_slots`)[0].n,20);
   assert.equal((await sql`select count(*)::int as n from public.torwarttage_2027_waitlist`)[0].n,8);
   assert.deepEqual((await sql`select public.get_torwarttage_2027_availability('live') as free`)[0].free,{basic:true,top:true});
@@ -204,5 +238,36 @@ test('complete HTTP submission stores contact data through the real driver and p
   await sql`delete from public.torwarttage_2027_waitlist where camp_day='basic'`;
   assert.deepEqual(await availability(),{ok:true,basic:true,top:false});
   await register('basic',{basic:'reserved'});
+  for (const [topic,address,expectedReceipt] of [
+   ['goalkeeping','keeper@example.invalid',true],
+   ['youth-leadership','youth@example.invalid',true],
+   ['team--jugend--u11-e3--trial','training@example.invalid',true],
+   ['team--fussball--herren--trial','adults@example.invalid',false],
+  ]) {
+   const start=mails.length;
+   const challenge=await (await handle(new Request('https://example.org/contact-request',{headers}))).json();
+   const body=JSON.stringify({...values,topic,captchaToken:challenge.token,captchaAnswer:challenge.a+challenge.b});
+   const submitContact=()=>handle(new Request('https://example.org/contact-request',{method:'POST',headers,body}));
+   const submitted=await submitContact(),contact=await submitted.json();
+   assert.equal(submitted.status,201,JSON.stringify(contact));
+   assert.equal(contact.confirmationStatus,expectedReceipt?'versendet':undefined);
+   const [record]=await sql`select * from public.contact_anfragen where id=${contact.inquiryId}`;
+   assert.deepEqual(record.empfaenger_emails,[address]);
+   assert.equal(record.benachrichtigung_status,'versendet');
+   assert.equal(record.resend_id,topic==='goalkeeping'?'club-id':'provider-id');
+   assert.equal(record.bestaetigung_status,expectedReceipt?'versendet':null);
+   assert.equal(record.bestaetigung_mail_modus,expectedReceipt?'test':null);
+   assert.equal(record.bestaetigung_resend_id,expectedReceipt?'provider-id':null);
+   assert.equal(record.bestaetigung_fehler,null);
+   assert.deepEqual(mails[start].to,[address]);
+   assert.equal(mails[start].reply_to,values.email);
+   if(expectedReceipt) {
+    const receipt=mails[start+1];
+    assert.equal(receipt.to,values.email);
+    assert.doesNotMatch(receipt.html+receipt.text,/Anführungszeichen|Jérôme|0123456789|@example.invalid/);
+   }
+   assert.equal((await submitContact()).status,422);
+   assert.equal(mails.length-start,expectedReceipt?2:1);
+  }
  }finally{await sql.end({timeout:1})}
 });

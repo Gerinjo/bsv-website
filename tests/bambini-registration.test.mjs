@@ -1,3 +1,4 @@
+import { buildYouthPromotions } from '../supabase/functions/_shared/youth-promotions.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -9,6 +10,7 @@ import { GIRLS_CUP_ROUTING, GIRLS_CUP_SUCCESS_MESSAGE, prepareGirlsCupRegistrati
 import { URMEL_EVENT } from '../supabase/functions/_shared/urmel-event.mjs';
 import { getBambiniRouting, BAMBINI_SUCCESS_MESSAGE, prepareBambiniRegistration } from '../supabase/functions/contact-request/bambini-registration.mjs';
 import { buildEventConfirmation, deliverEventConfirmation } from '../supabase/functions/_shared/event-confirmation.mjs';
+import { buildYouthReceipt, shouldSendYouthReceipt } from '../supabase/functions/contact-request/youth-receipt.mjs';
 import { resolveContactRecipients } from '../supabase/functions/contact-request/recipients.mjs';
 import { eventSponsors } from './fixtures/event-sponsors.mjs';
 import { applyTeamAllocation } from '../supabase/functions/contact-request/team-allocation.mjs';
@@ -87,8 +89,10 @@ function harness({ emailFails = false, confirmationFails = false, internalFails 
       return { id: 'mail-123', mode: 'test' };
     },
     buildEventConfirmation, deliverEventConfirmation, applyTeamAllocation,
+    buildYouthReceipt, shouldSendYouthReceipt,
     TOURNAMENT_NOTIFICATION_RECIPIENT, buildTournamentNotification, deliverTournamentNotification,
     loadYouthSponsors: async () => eventSponsors,
+    loadYouthPromotions: async options => buildYouthPromotions(options),
     tournamentPayment,
     GIRLS_CUP_EVENT, GIRLS_CUP_ROUTING, GIRLS_CUP_SUCCESS_MESSAGE, prepareGirlsCupRegistration,
     BAMBINI_EVENT, URMEL_EVENT, getBambiniRouting, BAMBINI_SUCCESS_MESSAGE, prepareBambiniRegistration,
@@ -317,8 +321,25 @@ test('existing contact, trial and friendly-match routing still work without even
     const saved = app.operations.find((op) => op.operation === 'insert').values;
     assert.equal(saved.anfrageart, requestType);
     assert.equal(saved.nachricht, 'Eine normale Anfrage zum Fußball.');
-    assert.equal(app.mails.length, 1);
+    assert.equal(app.mails.length, requestType === 'probetraining' ? 2 : 1);
     assert.doesNotMatch(app.mails[0].mail.subject, /Bambini-Anmeldung/);
+    const result = await response.json();
+    if (requestType === 'probetraining') {
+      assert.equal(result.confirmationStatus, 'versendet');
+      assert.deepEqual(app.mails[0].mail.to, ['current@example.org', 'co@example.org']);
+      assert.equal(app.mails[0].options.idempotencyKey, 'contact-notification/test/registration-123');
+      const { mail, options } = app.mails[1];
+      assert.equal(mail.to, 'trainer@example.org');
+      assert.equal(options.idempotencyKey, 'event-confirmation/test/contact_anfragen/registration-123');
+      assert.match(mail.subject, /Probetraining/);
+      assert.match(mail.html, /Jugendsponsor 0.*data-bsv-youth-promotions="1"/s);
+      assert.equal(mail.html.match(/data-bsv-youth-promotions="1"/g)?.length, 1);
+      assert.match(mail.text, /UNSERE JUGENDSPONSOREN.*Newsletter abonnieren/s);
+      assert.doesNotMatch(app.mails[0].mail.html, /data-bsv-youth-promotions/);
+      assert.doesNotMatch(JSON.stringify(mail), /current@example|co@example|Mara|Muster|normale Anfrage/);
+    } else {
+      assert.equal(result.confirmationStatus, undefined);
+    }
   }
 });
 
@@ -567,6 +588,9 @@ test('a team contact submission sends to current Suite recipients, records them 
   const response = await app.handle(request(valid({topic:'team--jugend--u15-c1--general',message:'Bitte um Informationen zum Training.',to:'attacker@example.org',recipients:['attacker@example.org']})));
   assert.equal(response.status,201);
   assert.deepEqual(app.mails[0].mail.to,['new@example.org','co@example.org']);
+  assert.equal(app.mails.length,2);
+  assert.equal(app.mails[1].mail.to,'trainer@example.org');
+  assert.doesNotMatch(JSON.stringify(app.mails[1].mail),/new@example|co@example|attacker@example|Informationen zum Training/);
   const saved=app.operations.find(op=>op.table==='contact_anfragen'&&op.operation==='insert').values;
   assert.equal(saved.empfaenger_email,'new@example.org');assert.deepEqual(saved.empfaenger_emails,['new@example.org','co@example.org']);
   assert.equal(app.operations.some(op=>op.table==='contact_empfaenger'),false);
@@ -577,5 +601,46 @@ test('empty trainer assignments and bridge outages prevent storage and outgoing 
     const app=harness(options);
     const response=await app.handle(request(valid({topic:'team--jugend--u15-c1--general',message:'Bitte um Informationen zum Training.'})));
     assert.equal(response.status,status);assert.equal(app.mails.length,0);assert.equal(app.operations.some(op=>op.table==='contact_anfragen'),false);assert.equal(app.operations.some(op=>op.table==='contact_empfaenger'),false);
+  }
+});
+
+test('adult contacts, individual staff and internal addresses only receive the usual notification', async () => {
+  for (const [topic, email] of [
+    ['team--fussball--herren--trial', 'family@example.org'],
+    ['person-test', 'family@example.org'],
+    ['goalkeeping', 'test@bsvnordstern.de'],
+    ['team--jugend--u11-e3--trial', 'CO@Example.org'],
+  ]) {
+    const app = harness();
+    const response = await app.handle(request(valid({ topic, email, message: 'Wann findet das Training statt?' })));
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).confirmationStatus, undefined);
+    assert.equal(app.mails.length, 1);
+    assert.ok(Array.isArray(app.mails[0].mail.to));
+    assert.equal(app.operations.some(op => op.values?.bestaetigung_status), false);
+  }
+});
+
+test('a saved youth inquiry keeps notification and receipt failures separate and cannot be submitted twice', async () => {
+  for (const confirmationFails of [true, false]) {
+    const app = harness({ confirmationFails, internalFails: !confirmationFails });
+    const data = valid({ topic: 'goalkeeping', message: 'Frage zum Torwarttraining.' });
+    const response = await app.handle(request(data));
+    const result = await response.json();
+    assert.equal(response.status, confirmationFails ? 201 : 503);
+    assert.equal(result.saved, true);
+    assert.equal(result.notificationStatus, confirmationFails ? 'versendet' : 'fehler');
+    assert.equal(result.confirmationStatus, confirmationFails ? 'fehler' : 'versendet');
+    assert.match(result.message, /nicht erneut/);
+    assert.doesNotMatch(result.message, /Anmeldung|Organisation|später erneut/);
+    const updates = app.operations.filter(op => op.operation === 'update').map(op => op.values);
+    assert.equal(updates[0].benachrichtigung_status, result.notificationStatus);
+    assert.equal(updates[1].bestaetigung_status, result.confirmationStatus);
+    assert.equal(updates[1].bestaetigung_mail_modus, 'test');
+    assert.equal(updates[1].bestaetigung_resend_id, confirmationFails ? null : 'mail-123');
+    assert.equal(Boolean(updates[1].bestaetigung_fehler), confirmationFails);
+    assert.equal((await app.handle(request(data))).status, 422);
+    assert.equal(app.mails.length, 2);
+    assert.match(app.mails[1].mail.subject, /Torwarttraining/);
   }
 });
