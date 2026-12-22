@@ -159,6 +159,7 @@ test('A-Jugend trains Tuesday at BSV and Thursday in Markelfingen', () => {
 test('the girls football day overview card uses a cover photo and names SBFV support', () => {
   assert.match(erlebnisDataSource, /partner: 'Tag des Mädchenfußballs'/);
   assert.match(erlebnisDataSource, /Unterstützung des Südbadischen Fußballverbands \(SBFV\)/);
-  assert.match(erlebnisOverviewSource, /tag-des-maedchenfussballs' \? 'cover'/);
+  assert.match(erlebnisDataSource, /id: 'tag-des-maedchenfussballs', coverPhoto: true/);
+  assert.match(erlebnisOverviewSource, /cooperation\.coverPhoto \? 'cover'/);
   assert.match(erlebnisOverviewSource, /\[data-kind='cover'\] \.logo-stage img\{[^}]*width:100%;height:100%;[^}]*object-fit:cover/);
 });

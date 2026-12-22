@@ -5,14 +5,13 @@ import { withBase } from '../utils/paths';
 const previewKinds: Record<string, string> = {
   'porsche-maedchencamp': 'kickers',
   'mcshape-radolfzell': 'mcshape',
-  'tag-des-maedchenfussballs': 'photo',
   'urmel-bambini-spieltag': 'urmel-logo',
 };
 
 const logoPreview = (item: ErlebnisCooperation) => ({
   ...item,
   previewSrc: withBase(item.logoSrc),
-  previewKind: previewKinds[item.id] ?? 'logo',
+  previewKind: item.coverPhoto ? 'photo' : previewKinds[item.id] ?? 'logo',
   previewBackground: item.logoBackground,
   previewLabel: item.id === 'porsche-maedchencamp' ? 'Porsche Fußballschule\nStuttgarter Kickers' : '',
 });

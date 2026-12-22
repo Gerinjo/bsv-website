@@ -26,6 +26,9 @@ export const goalkeeperCamp = {
   date: '30. & 31. März 2027',
   hours: '09:30 bis 17:00 Uhr',
   href: '/erlebnis/torwartcamp',
-  image: '/images/events/torwarttage.svg',
+  image: '/images/events/torwarttage/2026/gruppe.webp',
+  imageAlt: 'Kinder in gelben Trikots üben mit dem Trainerteam vor dem Tor das Fangen.',
+  imageWidth: 1080,
+  imageHeight: 1440,
   venue: 'BSV-Sportplatz · Schlesierstraße 43, Radolfzell',
 } as const;

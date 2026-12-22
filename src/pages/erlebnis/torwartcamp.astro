@@ -1,4 +1,6 @@
 ---
+import EventPhotoGallery from '../../components/EventPhotoGallery.astro';
+import { torwarttageGallery } from '../../data/torwarttageImages';
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
 import Layout from '../../layouts/Layout.astro';
@@ -32,7 +34,7 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
             <a href="#rueckblick">Rückblick 2026 ↓</a>
           </div>
         </div>
-        <img src={withBase(camp.image)} width="520" height="430" alt="" />
+        <img src={withBase(camp.image)} width={camp.imageWidth} height={camp.imageHeight} alt={camp.imageAlt} fetchpriority="high" />
       </div>
     </section>
 
@@ -87,16 +89,17 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
         <h2>Nass. Dreckig. Glücklich.</h2>
         <p>Regen, Wind und sogar Hagel konnten die Teilnehmer nicht bremsen. Beim Oster Torwartcamp 2026 wurde gefangen, gehechtet, gehalten und natürlich auch viel gelacht.</p>
         <p>Mit viel Motivation, Teamgeist und sichtbaren Lernfortschritten trainierten die jungen Torhüter zwei Tage lang auf dem Platz des BSV Nordstern.</p>
+        <aside>
+          <h3>Camp 2026</h3>
+          <ul>
+            <li>2 intensive Camptage</li>
+            <li>Teilnehmer aus verschiedenen Vereinen</li>
+            <li>Technik, Reaktion und Torwartspiel</li>
+            <li>Torwart-Battle zum Abschluss</li>
+          </ul>
+        </aside>
       </div>
-      <aside>
-        <h3>Camp 2026</h3>
-        <ul>
-          <li>2 intensive Camptage</li>
-          <li>Teilnehmer aus verschiedenen Vereinen</li>
-          <li>Technik, Reaktion und Torwartspiel</li>
-          <li>Torwart-Battle zum Abschluss</li>
-        </ul>
-      </aside>
+      <EventPhotoGallery id="torwartcamp" {...torwarttageGallery} compact />
     </section>
 
     <section class="facts shell" aria-labelledby="facts-title">
@@ -146,7 +149,7 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
 
 <style>
   .lead, .days, .registration { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 30px; }
-  .lead img { width: 100%; height: auto; max-width: 470px; margin-inline: auto; }
+  .lead img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
   .camp-page .hero { padding: 38px 0 96px; }
   .camp-page .hero span { margin-top: 40px; }
   .camp-page .hero h1 { font-size: clamp(2.9rem, 5vw, 4.5rem); line-height: 1; }
@@ -178,7 +181,11 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
   dl { margin: 25px 0; }
   dl div { border-top: 1px solid #c9d6cb; padding: 15px 0; }
   dd { margin: 5px 0 0; font-weight: 600; }
-  #rueckblick { border-top: 2px solid #164f32; }
+  #rueckblick { border-top: 2px solid #164f32; align-items: center; --gallery-aspect: 1; }
+  #rueckblick aside { margin-top: 28px; }
+  @media (min-width: 761px) {
+    #rueckblick { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); }
+  }
   #rueckblick h2 { margin: 12px 0 20px; }
   @media (max-width: 530px), (min-width: 721px) and (max-width: 1060px) {
     .actions { display: grid; grid-template-columns: max-content max-content; gap: 18px; }
@@ -190,7 +197,7 @@ const closed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).f
   }
   @media(max-width: 720px) {
     .lead, .days { grid-template-columns: minmax(0,1fr); }
-    .lead img { display: none; }
+    .lead img { aspect-ratio: 16 / 9; }
     .camp-page .hero h1 { font-size: clamp(2.45rem, 10vw, 3.5rem); }
     .camp-page .hero { padding-top: 26px; }
     .camp-page .hero span { margin-top: 26px; }

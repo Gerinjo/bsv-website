@@ -23,6 +23,7 @@ export type ErlebnisCooperation = {
   logoSrc: string;
   logoAlt: string;
   logoBackground: string;
+  coverPhoto?: boolean;
   logoLabel?: string;
   date?: string;
   nextEvent?: string;
@@ -44,7 +45,7 @@ export const erlebnisCooperations: ErlebnisCooperation[] = [
     summary: 'Trainiere Fangtechnik, Stellungsspiel und das Eins gegen Eins mit anderen jungen Torhüterinnen und Torhütern.',
     facts: [goalkeeperCamp.date, goalkeeperCamp.hours, 'Anmeldung über den BSV'],
     actionLabel: 'Zu den Torwarttagen', actionHref: goalkeeperCamp.href, external: false, accent: '#164f32', symbol: '⚽',
-    logoSrc: goalkeeperCamp.image, logoAlt: 'Tor und Ball der Nordstern Torwarttage', logoBackground: '#164f32',
+    logoSrc: goalkeeperCamp.image, logoAlt: goalkeeperCamp.imageAlt, coverPhoto: true, logoBackground: '#164f32',
     date: `${goalkeeperCamp.date} · jeweils ${goalkeeperCamp.hours}`,
   },
   {
@@ -84,7 +85,7 @@ export const erlebnisCooperations: ErlebnisCooperation[] = [
     logoSrc: 'https://fussballschule.stuttgarter-kickers.de/uploads/host/logo/1/square_regular_logo_original.png', logoAlt: 'Stuttgarter Kickers', logoBackground: '#ffffff', logoLabel: 'Porsche Fußballschule · Stuttgarter Kickers', date: '02.11.2027 – 04.11.2027',
   },
   {
-    id: 'tag-des-maedchenfussballs', partner: 'Tag des Mädchenfußballs', title: 'Ein Aktionstag des BSV Nordstern mit Unterstützung des Südbadischen Fußballverbands (SBFV).', menuTitle: 'Tag des Mädchenfußballs', nextEvent: 'Frühjahr 2027', category: 'Mädchenfußball · Aktionstag',
+    id: 'tag-des-maedchenfussballs', coverPhoto: true, partner: 'Tag des Mädchenfußballs', title: 'Ein Aktionstag des BSV Nordstern mit Unterstützung des Südbadischen Fußballverbands (SBFV).', menuTitle: 'Tag des Mädchenfußballs', nextEvent: 'Frühjahr 2027', category: 'Mädchenfußball · Aktionstag',
     summary: 'Bewegung, Fairplay und jede Menge Spaß: Beim Tag des Mädchenfußballs können junge Spielerinnen Technik, Spielformen und gemeinsames Fußballerlebnis ohne Leistungsdruck entdecken.', facts: ['Technikstationen mit Dribbling, Passen und Schießen','Spiele in gemischten Teams und DFB-Abzeichen','Rückblick auf den Aktionstag vom 11.05.2025'],
     actionLabel: 'Rückblick 2025 ansehen', actionHref: '/erlebnis/tag-des-maedchenfussballs', external: false, accent: '#f4d638', symbol: '♀︎⚽', logoSrc: '/images/events/tdm/2025/01-gruppenfoto.jpg', logoAlt: 'Gruppenfoto vom Tag des Mädchenfußballs 2025', logoBackground: '#164f32', date: 'Rückblick · 11.05.2025',
   },

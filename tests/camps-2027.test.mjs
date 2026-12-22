@@ -21,6 +21,20 @@ test('both Easter camps remain visible on their shared start date and retire sep
   assert.match(source('pages/erlebnis/jako-fussballcamp.astro'), /href=\{camp.registration\}/);
 });
 
+test('the Torwarttage use the same group picture on the homepage, in the event listing and in the six-photo recap', () => {
+  const gallery = source('data/torwarttageImages.ts');
+  const photos = Array.from(gallery.matchAll(/import (\w+) from '\.\.\/\.\.\/public(\/images\/events\/torwarttage\/2026\/[^']+\.webp)'/g));
+  assert.equal(new Set(photos.map(([, , path]) => path)).size, 6);
+  assert.equal(photos.find(([, key]) => key === 'gruppe')?.[2], goalkeeperCamp.image);
+  for (const [, key, path] of photos) {
+    assert.ok(gallery.includes('src: ' + key + ','));
+    assert.equal(readFileSync(new URL('../public' + path, import.meta.url)).toString('ascii', 8, 12), 'WEBP');
+  }
+  assert.match(source('data/homeTournaments.ts'), /src: goalkeeperCamp\.image, alt: goalkeeperCamp\.imageAlt/);
+  assert.match(source('data/erlebnis.ts'), /logoSrc: goalkeeperCamp\.image, logoAlt: goalkeeperCamp\.imageAlt, coverPhoto: true/);
+  assert.match(source('pages/erlebnis/torwartcamp.astro'), /<EventPhotoGallery [^>]+torwarttageGallery/);
+});
+
 test('BASIC and TOP follow their separate morning sessions and the shared family finale', () => {
   const afternoon = ['12:30', '13:30', '14:30', '15:15', '16:30', '17:00'];
   assert.deepEqual(keeperSchedules.basic.map(row => row.time), ['09:30', '09:45', ...afternoon]);

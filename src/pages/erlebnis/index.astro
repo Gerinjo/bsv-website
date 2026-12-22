@@ -38,7 +38,7 @@ import { withBase } from '../../utils/paths';
         {erlebnisCooperations.map((cooperation) => (
           <a
             class="partner-card"
-            data-kind={cooperation.id === 'tag-des-maedchenfussballs' ? 'cover' : cooperation.logoSrc ? 'logo' : 'label'}
+            data-kind={cooperation.coverPhoto ? 'cover' : cooperation.logoSrc ? 'logo' : 'label'}
             href={withBase(cooperation.actionHref)}
             style={`--accent:${cooperation.accent};--logo-bg:${cooperation.logoBackground}`}
           >
